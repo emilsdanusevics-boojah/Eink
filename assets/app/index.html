@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rīts</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d1b18;--muted:#6b665d;--line:#e2ddd2;--accent:#1d1b18;--accent-ink:#fffdf8;--chip:#efeae0;--ok:#2f7d4f;--bad:#b3412e;--sel:#c58f2c;--in:#2f7d4f}
+html.dark{--bg:#161513;--card:#201f1c;--ink:#efebe3;--muted:#a39d92;--line:#34322d;--accent:#efebe3;--accent-ink:#161513;--chip:#2b2a26;--ok:#6cc08b;--bad:#ea7a63;--sel:#e0b25a;--in:#6cc08b}
+@media (prefers-color-scheme:dark){html:not(.light){--bg:#161513;--card:#201f1c;--ink:#efebe3;--muted:#a39d92;--line:#34322d;--accent:#efebe3;--accent-ink:#161513;--chip:#2b2a26;--ok:#6cc08b;--bad:#ea7a63;--sel:#e0b25a;--in:#6cc08b}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px;flex:none}
+h1{font-size:22px;margin:0;letter-spacing:-.01em}
+h2{font-size:17px;margin:0 0 10px}
+.icon-btn{border:0;background:var(--chip);width:40px;height:40px;border-radius:20px;display:grid;place-items:center;cursor:pointer}
+.icon-btn svg{width:20px;height:20px}
+.views{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;padding:4px 16px 24px;display:none;-webkit-overflow-scrolling:touch}
+.view.on{display:block}
+.view.frame{padding:0}
+.view.frame iframe{border:0;width:100%;height:100%;display:block;background:var(--bg)}
+.wrap{max-width:560px;margin:0 auto}
+nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{all:unset;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;font-size:12px;color:var(--muted);cursor:pointer}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--ink);font-weight:600}
+nav button.on svg{stroke-width:2.2}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.muted{color:var(--muted);font-size:13px}
+.small{font-size:14px}
+.big{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.primary{border:0;border-radius:12px;padding:13px 16px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer;width:100%}
+.primary:disabled{opacity:.5}
+.secondary{border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:9px 14px;cursor:pointer}
+.link{border:0;background:none;padding:0;color:var(--ink);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{flex:none;white-space:nowrap;border:1px solid var(--line);background:var(--chip);border-radius:99px;padding:7px 13px;font-size:14px;cursor:pointer}
+.chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.screen{position:relative;aspect-ratio:5/3;border-radius:10px;overflow:hidden;background:#fff;border:1px solid var(--line);margin:4px 0 12px}
+.screen img{width:100%;height:100%;display:block}
+.screen .none{position:absolute;inset:0;display:grid;place-items:center;color:#6b665d;font-size:14px;text-align:center;padding:16px}
+.bar{height:10px;background:var(--chip);border-radius:99px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bar.over i{background:var(--bad)}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--sel)}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--chip);border-radius:12px;padding:3px;margin:0 0 12px}
+.seg button{all:unset;text-align:center;padding:8px 0;border-radius:9px;font-size:14px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.month{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.month b{font-size:17px}
+.cat{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.cat:first-child{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%}
+.cat .bar{grid-column:2/4;height:6px;margin-top:-2px}
+.amt{font-variant-numeric:tabular-nums;white-space:nowrap}
+.in{color:var(--in)}
+.trend{display:flex;align-items:flex-end;gap:8px;height:110px;margin-top:8px}
+.trend div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:11px;color:var(--muted)}
+.trend i{display:block;width:100%;background:var(--accent);border-radius:5px 5px 2px 2px;min-height:2px}
+.trend div.cur i{background:var(--sel)}
+.tx{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.tx .who{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .what{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .pill{font-size:11px;border-radius:99px;padding:1px 8px;background:var(--chip);color:var(--muted);justify-self:end}
+.day{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 2px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+label{display:block;font-size:14px;color:var(--muted);margin:12px 0 5px}
+.help{font-size:13px;color:var(--muted);margin:6px 0 0}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.toggle input{width:48px;height:28px;min-height:0;accent-color:var(--accent)}
+dialog{border:0;padding:0;border-radius:18px 18px 0 0;width:100%;max-width:560px;margin:auto auto 0;max-height:88vh;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.sheet-head{position:sticky;top:0;background:var(--card);padding:14px 16px 10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;z-index:1}
+.sheet-head b{font-size:17px}
+.sheet-body{padding:8px 16px calc(18px + env(safe-area-inset-bottom))}
+.catgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.catgrid button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px;text-align:left;display:flex;gap:8px;align-items:center;cursor:pointer}
+.catgrid button.on{border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
+table{width:100%;border-collapse:collapse;font-size:12px;display:block;overflow-x:auto}
+td,th{border:1px solid var(--line);padding:4px 6px;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+.timers{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.timer{display:flex;justify-content:space-between;align-items:center;background:var(--chip);border-radius:10px;padding:8px 12px;font-variant-numeric:tabular-nums}
+.timer button{border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0 4px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line)}
+.status.ok::before{background:var(--ok)}.status.bad::before{background:var(--bad)}
+.found{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--accent);color:var(--accent-ink);padding:11px 16px;border-radius:12px;font-size:14px;transition:.25s;max-width:calc(100% - 32px);z-index:10}
+#toast.show{transform:translateX(-50%);opacity:1}
+</style></head><body>
+<header><h1 id="title">Home</h1><button class="icon-btn" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>
+
+<div class="views">
+  <section class="view on" id="v-home"><div class="wrap" id="home"></div></section>
+  <section class="view" id="v-budget"><div class="wrap">
+    <div class="seg" role="tablist"><button data-sub="overview" class="on">Overview</button><button data-sub="list">Spending</button><button data-sub="import">Import</button><button data-sub="cats">Budgets</button></div>
+    <div id="budget"></div></div></section>
+  <section class="view frame" id="v-display"></section>
+  <section class="view frame" id="v-tv"></section>
+  <section class="view" id="v-settings"><div class="wrap" id="settings"></div></section>
+</div>
+
+<nav>
+  <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-tab="budget"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Budget</button>
+  <button data-tab="display"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M12 4v13M3 10.5h18M9 21h6"/></svg>Display</button>
+  <button data-tab="tv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="12" rx="1.5"/><path d="M8 21h8M9 2l3 3 3-3"/></svg>TV</button>
+</nav>
+
+<dialog id="sheet"><div class="sheet-head"><b id="sheetTitle"></b><button class="secondary" id="sheetClose">Close</button></div><div class="sheet-body" id="sheetBody"></div></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="filePick" multiple accept=".csv,.xml,.xlsx,.txt,text/csv,text/xml,application/xml" hidden>
+<input type="file" id="backupPick" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+if (location.hash === "#dark") document.documentElement.classList.add("dark");
+else if (window.Native) document.documentElement.classList.add("light");
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let toastT;
+function toast(t, ms = 3500) { const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("show"), ms); }
+
+// ---------- bridge to Android (with browser fallbacks for testing) ----------
+const pending = {}; let nextId = 1;
+window.nativeDone = (id, status, body) => { const p = pending[id]; delete pending[id]; if (p) p({ status, body }); };
+function nativeCall(fn, ...args) { return new Promise(res => { const id = nextId++; pending[id] = res; Native[fn](id, ...args); }); }
+async function http(method, url, body) {
+  const data = body == null ? "" : typeof body === "string" ? body : JSON.stringify(body);
+  if (window.Native) return nativeCall("request", method, url, data, "application/json");
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(url, { method, body: method === "GET" ? undefined : data, headers: { "Content-Type": "application/json" }, signal: ctl.signal });
+    clearTimeout(t); return { status: r.status, body: await r.text() };
+  } catch (e) { return { status: 0, body: String(e) }; }
+}
+async function getJson(url) { const r = await http("GET", url); if (r.status !== 200) throw new Error(r.status ? "HTTP " + r.status : "unreachable"); return JSON.parse(r.body); }
+const store = {
+  load(k, def) { try { const s = window.Native ? Native.load(k) : localStorage.getItem("rits." + k); return s ? JSON.parse(s) : def; } catch (e) { return def; } },
+  save(k, v) { const s = JSON.stringify(v); if (window.Native) { if (!Native.save(k, s)) toast("Couldn't save on the phone"); } else localStorage.setItem("rits." + k, s); }
+};
+
+// ---------- settings ----------
+const cfg = Object.assign({ display: "", tv: "", sendBudget: true }, store.load("devices", {}));
+const devUrl = d => cfg[d] ? "http://" + cfg[d].replace(/^https?:\/\//, "").replace(/\/+$/, "") : "";
+
+// ---------- tabs ----------
+const TITLES = { home: "Home", budget: "Budget", display: "Display", tv: "TV", settings: "Settings" };
+let tab = "home", prevTab = "home", sub = "overview";
+function show(t) {
+  if (t === "settings" && tab !== "settings") prevTab = tab;
+  tab = t;
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + t));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $("#title").textContent = TITLES[t];
+  if (t === "home") renderHome();
+  if (t === "budget") renderBudget();
+  if (t === "display" || t === "tv") ensureFrame(t);
+  if (t === "settings") renderSettings();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.tab));
+$("#gear").onclick = () => show(tab === "settings" ? prevTab : "settings");
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { sub = b.dataset.sub; filter = { cat: null, q: "" }; renderBudget(); });
+window.goBack = () => {
+  if ($("#sheet").open) { $("#sheet").close(); return true; }
+  if (tab === "settings") { show(prevTab); return true; }
+  if (tab === "budget" && sub !== "overview") { sub = "overview"; renderBudget(); return true; }
+  if (tab !== "home") { show("home"); return true; }
+  return false;
+};
+window.onAppResume = () => { if (tab === "home") renderHome(); syncDisplay(); };
+
+// ---------- the device tabs: their own pages, embedded ----------
+const frames = {};
+async function ensureFrame(t) {
+  const v = $("#v-" + t), url = devUrl(t);
+  const name = t === "display" ? "the e-ink display" : "the TV launcher";
+  if (!url) { v.innerHTML = setupCard(t); return; }
+  if (frames[t] === url) return;
+  v.innerHTML = `<div class="wrap" style="padding:16px"><p class="muted">Connecting to ${name}…</p></div>`;
+  const r = await http("GET", url + "/api/state");
+  if (r.status !== 200) {
+    v.innerHTML = `<div class="wrap" style="padding:4px 16px"><div class="card"><h2>Can't reach ${name}</h2><p class="small">Tried ${esc(url)}. Is the phone on your home Wi-Fi${t === "tv" ? " and is the TV on" : ""}?</p><div class="chips"><button class="secondary" id="retry-${t}">Try again</button><button class="secondary" id="find-${t}">Find it on Wi-Fi</button></div></div></div>`;
+    $("#retry-" + t).onclick = () => ensureFrame(t);
+    $("#find-" + t).onclick = () => show("settings");
+    frames[t] = null; return;
+  }
+  frames[t] = url;
+  v.innerHTML = `<iframe src="${esc(url)}/" title="${esc(name)}"></iframe>`;
+}
+function setupCard(t) {
+  return `<div class="wrap" style="padding:4px 16px"><div class="card"><h2>Set up the ${t === "display" ? "display" : "TV"}</h2><p class="small">Add its address in Settings, or let the app look for it on your Wi-Fi.</p><button class="primary" onclick="show('settings')">Open Settings</button></div></div>`;
+}
+
+// ---------- budget data ----------
+const PALETTE = ["#d9a441", "#4f8a6b", "#5b7fb8", "#b8615b", "#8a6bb8", "#3f9aa8", "#c27a3c", "#7b8f3a", "#b55a8c", "#6b665d", "#2f7d4f", "#9a948a", "#4b4740"];
+const DEFAULT_CATS = [
+  ["groceries", "Groceries"], ["eating", "Eating out"], ["transport", "Transport"], ["home", "Home and bills"], ["health", "Health and sport"],
+  ["shopping", "Shopping"], ["subs", "Subscriptions"], ["fun", "Fun"], ["travel", "Travel"], ["cash", "Cash"], ["other", "Other"],
+  ["income", "Income"], ["transfers", "Transfers"]];
+const NOT_SPENDING = new Set(["income", "transfers"]);
+// Built-in rules, checked in order after your own: words in the description or counterparty.
+const DEFAULT_RULES = [
+  ["transfers", "top-up by|topup|pārskaitījums starp saviem|own account|savings vault|to eur savings|from eur savings|krājkont|revolut|citadele banka"],
+  ["eating", "bolt food|wolt|lido|hesburger|mcdonald|kfc|vapiano|kafejn|restor|coffee|kafij|caffeine|double coffee|pica|pizza|burger|sushi|bistro|bārs|cafe|kafe"],
+  ["groceries", "rimi|maxima|lidl|top!|elvi|mego|aibe|citro|spar|nelda|centrāltirgus|tirgus|iki|vynoteka"],
+  ["transport", "bolt|rīgas satiksme|rigas satiksme|e-talons|citybee|carguru|circle k|neste|virši|virsi|viada|kool|pasažieru vilciens|vivi|mobilly|stāvviet|parking|taxi|uber|forus"],
+  ["home", "latvenergo|elektrum|enefit|rīgas ūdens|rigas udens|rīgas siltums|rigas siltums|tet |tet.lv|lmt|bite|tele2|balticom|gāze|gaze|apsaimniek|īre |rent|ikea|depo|k-rauta|kurši|jysk|mājai|aqua"],
+  ["health", "aptieka|benu|euroaptieka|mēness|apotheka|veselības|zobārst|dental|optika|gym|myfitness|lemon|sports|klīnika|clinic|ārsts"],
+  ["subs", "spotify|netflix|youtube|google|apple.com|icloud|disney|hbo|go3|chatgpt|openai|anthropic|claude.ai|adobe|github|microsoft|patreon"],
+  ["shopping", "apranga|h&m|zara|pepco|sportland|dateks|rd electronics|1a.lv|amazon|aliexpress|temu|euronics|elkor|drogas|douglas|reserved|lindex|jāņa rozes|zalando"],
+  ["fun", "forum cinemas|apollo|biļeš|bilesu|teātr|opera|muzej|museum|steam|playstation|nintendo|xbox|concert|koncert"],
+  ["travel", "booking.com|airbnb|hotel|viesnīc|airbaltic|ryanair|wizz|tallink|lux express|ecolines|flixbus"],
+  ["cash", "atm|bankomāt|skaidr|cash withdrawal|naudas izņemšana"],
+].map(([cat, words]) => ({ cat, words: words.split("|") }));
+
+const data = Object.assign({ tx: [], cats: DEFAULT_CATS.map(([id, name], i) => ({ id, name, budget: 0, color: PALETTE[i % PALETTE.length] })),
+  rules: [], monthBudget: 0, mappings: {}, imports: [], sent: null }, store.load("budget", {}));
+function saveData() { store.save("budget", data); }
+const catById = id => data.cats.find(c => c.id === id) || data.cats.find(c => c.id === "other");
+const fmt = (n, cents) => (n < 0 ? "-" : "") + Math.abs(n).toLocaleString("lv-LV", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 }) + " €";
+const monthKey = d => d.slice(0, 7);
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const monthName = k => MONTHS[+k.slice(5, 7) - 1] + " " + k.slice(0, 4);
+const todayKey = () => new Date().toISOString().slice(0, 10);
+let month = monthKey(todayKey());
+
+function textOf(t) { return (t.party + " " + t.desc).toLowerCase(); }
+function categorize(t) {
+  if (t.manual) return t.cat;
+  const s = textOf(t);
+  for (const r of data.rules) if (r.word && s.includes(r.word.toLowerCase())) return r.cat;
+  if (t.kind === "transfer") return "transfers";
+  for (const r of DEFAULT_RULES) if (r.words.some(w => s.includes(w))) return r.cat;  // a refund keeps its category
+  return t.amt > 0 ? "income" : "other";
+}
+function recategorize() { for (const t of data.tx) t.cat = categorize(t); }
+
+function monthStats(k) {
+  let spent = 0, income = 0; const byCat = {};
+  for (const t of data.tx) {
+    if (monthKey(t.date) !== k || t.cur !== "EUR") continue;
+    if (t.cat === "income") { income += t.amt; continue; }
+    if (NOT_SPENDING.has(t.cat)) continue;
+    spent -= t.amt; byCat[t.cat] = (byCat[t.cat] || 0) - t.amt;
+  }
+  return { spent, income, byCat };
+}
+const totalBudget = () => data.monthBudget || data.cats.reduce((s, c) => s + (NOT_SPENDING.has(c.id) ? 0 : +c.budget || 0), 0);
+
+// ---------- statement parsing ----------
+function parseNumber(v) {
+  if (typeof v === "number") return v;
+  let s = String(v ?? "").trim().replace(/[\s €]|EUR/g, "");
+  if (!s) return NaN;
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  if (s.endsWith("-")) { neg = true; s = s.slice(0, -1); }
+  const c = s.lastIndexOf(","), d = s.lastIndexOf(".");
+  if (c > -1 && d > -1) s = c > d ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  else if (c > -1) s = s.replace(",", ".");
+  const n = parseFloat(s);
+  return neg ? -n : n;
+}
+function parseDate(v) {
+  if (typeof v === "number" && v > 20000 && v < 80000) {  // Excel serial
+    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);
+  }
+  const s = String(v ?? "").trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  m = s.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  return null;
+}
+function parseCsv(text) {
+  const first = text.split(/\r?\n/, 1)[0];
+  const delim = [";", "\t", ","].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], field = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; } else field += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(field); field = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(field); field = ""; if (row.some(f => f.trim())) rows.push(row); row = []; }
+    else field += ch;
+  }
+  row.push(field); if (row.some(f => f.trim())) rows.push(row);
+  return rows;
+}
+// Minimal .xlsx reader: the first worksheet as rows (needs DecompressionStream, Android System WebView 103+).
+async function readXlsx(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("not a zip file");
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const files = {};
+  for (let k = 0; k < n; k++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    files[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl))] = { method, csize, off };
+    p += 46 + nl + xl + cl;
+  }
+  async function read(name) {
+    const f = files[name]; if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const raw = u8.subarray(start, start + f.csize);
+    if (f.method === 0) return new TextDecoder().decode(raw);
+    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  }
+  const xml = s => new DOMParser().parseFromString(s, "application/xml");
+  const shared = [];
+  const ss = await read("xl/sharedStrings.xml");
+  if (ss) for (const si of xml(ss).getElementsByTagName("si")) shared.push([...si.getElementsByTagName("t")].map(t => t.textContent).join(""));
+  const sheetName = Object.keys(files).filter(f => /^xl\/worksheets\/sheet\d+\.xml$/.test(f)).sort()[0];
+  const sheet = xml(await read(sheetName));
+  const rows = [];
+  for (const r of sheet.getElementsByTagName("row")) {
+    const row = [];
+    for (const c of r.getElementsByTagName("c")) {
+      const ref = c.getAttribute("r") || ""; let col = 0;
+      for (const ch of ref.replace(/\d+/g, "")) col = col * 26 + ch.charCodeAt(0) - 64;
+      const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0]?.textContent ?? "";
+      let val = t === "s" ? shared[+v] : t === "inlineStr" ? [...c.getElementsByTagName("t")].map(x => x.textContent).join("") : t === "str" || t === "b" ? v : v === "" ? "" : +v;
+      row[(col || row.length + 1) - 1] = val;
+    }
+    for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = "";
+    if (row.some(v => String(v).trim())) rows.push(row);
+  }
+  return rows;
+}
+const tag = (el, name) => { for (const e of el.getElementsByTagName("*")) if (e.localName === name) return e; return null; };
+const tagText = (el, name) => tag(el, name)?.textContent.trim() || "";
+const tagsAll = (el, name) => [...el.getElementsByTagName("*")].filter(e => e.localName === name);
+
+// FiDAViSta (the Latvian banks' XML statement) and ISO 20022 camt.053.
+function parseXml(text) {
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error("the XML file is damaged");
+  const out = [];
+  const trx = tagsAll(doc, "TrxSet");
+  if (trx.length) {
+    for (const set of tagsAll(doc, "AccountSet")) {
+      const iban = tagText(set, "AccNo"), bankName = tagText(doc.documentElement, "Name");
+      const acct = (/citadele/i.test(bankName) ? "Citadele" : bankName || "Bank") + (iban ? " …" + iban.slice(-4) : "");
+      for (const cs of tagsAll(set, "CcyStmt")) {
+        const cur = tagText(cs, "Ccy") || "EUR";
+        for (const t of tagsAll(cs, "TrxSet")) {
+          const amt = parseNumber(tagText(t, "AccAmt")) * (tagText(t, "CorD") === "D" ? -1 : 1);
+          const cp = tag(t, "CPartySet");
+          out.push({ acct, cur, date: parseDate(tagText(t, "BookDate") || tagText(t, "ValueDate") || tagText(t, "RegDate")), amt,
+            party: cp ? tagText(cp, "Name") : "", desc: tagText(t, "PmtInfo") || tagText(t, "TypeName"), ref: tagText(t, "BankRef") || tagText(t, "DocNo") });
+        }
+      }
+    }
+    return { rows: out, bank: "FiDAViSta XML" };
+  }
+  const ntry = tagsAll(doc, "Ntry");
+  if (ntry.length) {
+    const acctEl = tag(doc, "Acct"); const acct = acctEl ? tagText(acctEl, "IBAN") || "Account" : "Account";
+    for (const e of ntry) {
+      const amtEl = tag(e, "Amt"); const debit = tagText(e, "CdtDbtInd") === "DBIT";
+      const bd = tag(e, "BookgDt"); const date = parseDate(bd ? (tagText(bd, "Dt") || tagText(bd, "DtTm")) : "");
+      const rp = tag(e, "RltdPties"); let party = "";
+      if (rp) { const who = tag(rp, debit ? "Cdtr" : "Dbtr"); party = who ? tagText(who, "Nm") : ""; }
+      const ustrd = tagsAll(e, "Ustrd").map(x => x.textContent.trim()).join(" ");
+      out.push({ acct, cur: amtEl?.getAttribute("Ccy") || "EUR", date, amt: parseNumber(amtEl?.textContent) * (debit ? -1 : 1), party,
+        desc: ustrd || tagText(e, "AddtlNtryInf") || tagText(e, "AddtlTxInf"), ref: tagText(e, "AcctSvcrRef") || tagText(e, "NtryRef") });
+    }
+    return { rows: out, bank: "ISO 20022 XML" };
+  }
+  throw new Error("no transactions found in this XML");
+}
+
+// Revolut's statement (CSV or Excel): Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance
+function parseRevolut(rows) {
+  const h = rows[0].map(x => String(x).trim().toLowerCase()), col = n => h.indexOf(n);
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const state = String(r[col("state")] ?? "COMPLETED").toUpperCase();
+    if (state && state !== "COMPLETED") continue;
+    const type = String(r[col("type")] ?? "").toUpperCase(), product = String(r[col("product")] ?? "");
+    const fee = parseNumber(r[col("fee")]) || 0;
+    const started = r[col("started date")] ?? r[col("completed date")];
+    out.push({ acct: "Revolut" + (product && product !== "Current" ? " " + product : ""), cur: String(r[col("currency")] || "EUR"),
+      date: parseDate(typeof started === "number" ? started : String(started)), amt: parseNumber(r[col("amount")]) - fee,
+      party: String(r[col("description")] ?? ""), desc: type.replace(/_/g, " ").toLowerCase(), ref: String(started),
+      kind: ["TOPUP", "EXCHANGE"].includes(type) || /savings|deposit/i.test(product) ? "transfer" : "" });
+  }
+  return out;
+}
+const isRevolut = h => ["started date", "amount", "description", "currency"].every(n => h.includes(n));
+
+// Column guessing for other CSV/Excel exports (Citadele and others).
+const GUESS = {
+  date: ["grāmatošanas datums", "datums", "date", "booking date", "transaction date", "value date", "operācijas datums"],
+  desc: ["maksājuma mērķis", "mērķis", "apraksts", "description", "informācija", "details", "detaļas", "paskaidrojums", "payment details"],
+  party: ["saņēmējs/maksātājs", "maksātājs/saņēmējs", "saņēmējs", "maksātājs", "partneris", "counterparty", "beneficiary", "nosaukums", "name"],
+  amount: ["summa", "amount", "summa eur", "apjoms", "summa valūtā"],
+  debit: ["debets", "debit", "izejošie", "izmaksas"],
+  credit: ["kredīts", "credit", "ienākošie", "ieņēmumi"],
+  dc: ["d/k", "c/d", "d/c", "debets/kredīts", "debit/credit"],
+  cur: ["valūta", "currency"],
+};
+function findHeader(rows) {  // the first row that looks like column names
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const h = rows[i].map(x => String(x).trim().toLowerCase());
+    if (h.filter(x => Object.values(GUESS).flat().includes(x)).length >= 2) return i;
+  }
+  return 0;
+}
+function guessMap(h) {
+  const pick = names => { for (const n of names) { const i = h.indexOf(n); if (i >= 0) return i; } for (const n of names) { const i = h.findIndex(x => x.includes(n)); if (i >= 0) return i; } return -1; };
+  const m = { date: pick(GUESS.date), desc: pick(GUESS.desc), party: pick(GUESS.party), amount: pick(GUESS.amount), debit: pick(GUESS.debit), credit: pick(GUESS.credit), dc: pick(GUESS.dc), cur: pick(GUESS.cur) };
+  m.mode = m.debit >= 0 && m.credit >= 0 ? "split" : m.dc >= 0 ? "dc" : "signed";
+  if (m.party === m.desc) m.party = -1;
+  return m;
+}
+function applyMap(rows, m, acct) {
+  const out = [];
+  for (const r of rows) {
+    const date = parseDate(r[m.date]); if (!date) continue;
+    let amt;
+    if (m.mode === "split") amt = (parseNumber(r[m.credit]) || 0) - Math.abs(parseNumber(r[m.debit]) || 0);
+    else { amt = parseNumber(r[m.amount]); if (m.mode === "dc" && /^(d|db|dbit|debets|debit)/i.test(String(r[m.dc]).trim())) amt = -Math.abs(amt); }
+    if (!isFinite(amt) || amt === 0) continue;
+    out.push({ acct, cur: m.cur >= 0 && r[m.cur] ? String(r[m.cur]).trim().toUpperCase() : "EUR", date, amt,
+      party: m.party >= 0 ? String(r[m.party] ?? "").trim() : "", desc: m.desc >= 0 ? String(r[m.desc] ?? "").trim() : "", ref: "" });
+  }
+  return out;
+}
+
+function txId(t) {
+  // Not the account label or bank reference: the same account exported as XML one month and CSV the next must still match.
+  const s = [t.date, t.amt.toFixed(2), t.cur, (t.party + "|" + t.desc).toLowerCase().replace(/[^a-z0-9āčēģīķļņšūž]+/g, " ").trim()].join("§");
+  let h1 = 0x811c9dc5, h2 = 0;
+  for (let i = 0; i < s.length; i++) { h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619); h2 = Math.imul(h2 + s.charCodeAt(i), 31) | 0; }
+  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
+function addRows(rows, fileName, bank) {
+  const have = new Set(data.tx.map(t => t.id)); let added = 0, dup = 0; const seenNow = {};
+  for (const r of rows) {
+    if (!r.date || !isFinite(r.amt)) continue;
+    const t = { ...r, amt: Math.round(r.amt * 100) / 100, party: r.party || "", desc: r.desc || "" };
+    let id = txId(t);
+    // two identical purchases on the same day in the same file are both real
+    seenNow[id] = (seenNow[id] || 0) + 1; if (seenNow[id] > 1) id += "-" + seenNow[id];
+    if (have.has(id)) { dup++; continue; }
+    t.id = id; t.cat = categorize(t); data.tx.push(t); have.add(id); added++;
+  }
+  data.tx.sort((a, b) => b.date.localeCompare(a.date));
+  const dates = rows.map(r => r.date).filter(Boolean).sort();
+  data.imports.unshift({ name: fileName, bank, at: new Date().toISOString(), added, dup, from: dates[0], to: dates[dates.length - 1] });
+  data.imports = data.imports.slice(0, 30);
+  saveData();
+  return { added, dup };
+}
+
+async function decodeText(buf) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf).replace(/^﻿/, ""); }
+  catch (e) { return new TextDecoder("windows-1257").decode(buf); }  // older Baltic exports
+}
+async function importBuffer(name, buf) {
+  const u8 = new Uint8Array(buf);
+  try {
+    let rows;
+    if (u8[0] === 0x50 && u8[1] === 0x4b) rows = await readXlsx(buf);
+    else {
+      const text = await decodeText(buf);
+      if (/^\s*</.test(text)) { const x = parseXml(text); return report(name, addRows(x.rows, name, x.bank)); }
+      rows = parseCsv(text);
+    }
+    if (!rows.length) throw new Error("the file is empty");
+    const hi = findHeader(rows), header = rows[hi].map(x => String(x).trim().toLowerCase());
+    if (isRevolut(header)) return report(name, addRows(parseRevolut(rows.slice(hi)), name, "Revolut"));
+    const sig = header.join("|");
+    const saved = data.mappings[sig];
+    if (saved) return report(name, addRows(applyMap(rows.slice(hi + 1), saved.map, saved.acct), name, saved.acct));
+    return askMapping(name, rows, hi, sig);
+  } catch (e) {
+    toast(name + ": " + e.message, 6000);
+  }
+}
+function report(name, r) {
+  toast(`${name}: ${r.added} new transaction${r.added === 1 ? "" : "s"}${r.dup ? `, ${r.dup} already here` : ""}`, 5000);
+  syncDisplay(); renderBudget();
+}
+window.importShared = (name, b64) => {
+  const bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  show("budget"); sub = "import"; renderBudget(); importBuffer(name, u8.buffer); return true;
+};
+$("#filePick").onchange = async e => { for (const f of e.target.files) await importBuffer(f.name, await f.arrayBuffer()); e.target.value = ""; };
+
+// A file in a format the app doesn't know yet: ask which column is which, once.
+function askMapping(name, rows, hi, sig) {
+  const header = rows[hi].map(x => String(x).trim()), m = guessMap(header.map(x => x.toLowerCase()));
+  const opts = (sel, none) => (none ? `<option value="-1">(none)</option>` : "") + header.map((h, i) => `<option value="${i}"${i === sel ? " selected" : ""}>${esc(h || "column " + (i + 1))}</option>`).join("");
+  const preview = rows.slice(hi, hi + 6).map((r, i) => `<tr>${header.map((_, c) => `<${i ? "td" : "th"}>${esc(r[c])}</${i ? "td" : "th"}>`).join("")}</tr>`).join("");
+  openSheet("Which column is which?", `
+    <p class="small" style="margin-top:4px">${esc(name)} isn't a format the app knows yet. Point it at the right columns once; next time it's automatic.</p>
+    <table>${preview}</table>
+    <label>Account name</label><input id="mAcct" value="Citadele">
+    <label>Date</label><select id="mDate">${opts(m.date)}</select>
+    <label>Description</label><select id="mDesc">${opts(m.desc, true)}</select>
+    <label>Who (payee or payer)</label><select id="mParty">${opts(m.party, true)}</select>
+    <label>Amounts are</label><select id="mMode"><option value="signed">one column, minus for spending</option><option value="split">two columns: money out and money in</option><option value="dc">one column, with a D/K (debit/credit) column</option></select>
+    <div id="mSigned"><label>Amount</label><select id="mAmount">${opts(m.amount)}</select></div>
+    <div id="mSplit"><label>Money out (debit)</label><select id="mDebit">${opts(m.debit)}</select><label>Money in (credit)</label><select id="mCredit">${opts(m.credit)}</select></div>
+    <div id="mDc"><label>D/K column</label><select id="mDcCol">${opts(m.dc)}</select></div>
+    <label>Currency (optional)</label><select id="mCur">${opts(m.cur, true)}</select>
+    <button class="primary" id="mGo" style="margin-top:16px">Import</button>`);
+  const modeSel = $("#mMode"); modeSel.value = m.mode;
+  const vis = () => { $("#mSigned").hidden = modeSel.value === "split"; $("#mSplit").hidden = modeSel.value !== "split"; $("#mDc").hidden = modeSel.value !== "dc"; };
+  modeSel.onchange = vis; vis();
+  $("#mGo").onclick = () => {
+    const map = { date: +$("#mDate").value, desc: +$("#mDesc").value, party: +$("#mParty").value, mode: modeSel.value, amount: +$("#mAmount").value,
+      debit: +$("#mDebit").value, credit: +$("#mCredit").value, dc: +$("#mDcCol").value, cur: +$("#mCur").value };
+    const acct = $("#mAcct").value.trim() || "Account";
+    const parsed = applyMap(rows.slice(hi + 1), map, acct);
+    if (!parsed.length) { toast("No rows with a date and an amount. Check the columns."); return; }
+    data.mappings[sig] = { map, acct };
+    closeSheet(); report(name, addRows(parsed, name, acct));
+  };
+}
+
+// ---------- budget views ----------
+let filter = { cat: null, q: "" }, listLimit = 150;
+function renderBudget() {
+  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.sub === sub));
+  const el = $("#budget");
+  if (sub === "overview") el.innerHTML = overviewHtml();
+  else if (sub === "list") el.innerHTML = listHtml();
+  else if (sub === "import") el.innerHTML = importHtml();
+  else el.innerHTML = catsHtml();
+  bindBudget();
+}
+function monthNav() {
+  return `<div class="month"><button class="icon-btn" data-m="-1" aria-label="Previous month">‹</button><b>${monthName(month)}</b><button class="icon-btn" data-m="1" aria-label="Next month">›</button></div>`;
+}
+function shiftMonth(d) { const [y, m] = month.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1 + d, 1)); month = t.toISOString().slice(0, 7); }
+function overviewHtml() {
+  if (!data.tx.length) return `<div class="card empty"><b>No transactions yet</b>Import a statement from Citadele or Revolut to start.<br><br><button class="primary" data-go="import">Import a statement</button></div>`;
+  const st = monthStats(month), budget = totalBudget(), left = budget - st.spent;
+  const now = new Date(), isCur = month === monthKey(todayKey());
+  const days = new Date(+month.slice(0, 4), +month.slice(5, 7), 0).getDate(), dayFrac = isCur ? (now.getDate() - 0.5) / days : 1;
+  const lastTx = data.tx.filter(t => monthKey(t.date) === month)[0];
+  let head;
+  if (budget) {
+    const frac = Math.min(1, st.spent / budget);
+    head = `<p class="muted" style="margin:0">${left >= 0 ? "Left this month" : "Over budget by"}</p><div class="big">${fmt(Math.abs(left))}</div>
+      <p class="small" style="margin:4px 0 10px">Spent ${fmt(st.spent)} of ${fmt(budget)}${isCur && left > 0 ? ` · about ${fmt(left / Math.max(1, days - now.getDate() + 1))} a day for the rest of the month` : ""}</p>
+      <div class="bar${left < 0 ? " over" : ""}"><i style="width:${frac * 100}%"></i>${isCur ? `<b style="left:${dayFrac * 100}%" title="today"></b>` : ""}</div>
+      ${isCur ? `<p class="muted">The gold mark is today: spending to its left is on pace.</p>` : ""}`;
+  } else {
+    head = `<p class="muted" style="margin:0">Spent</p><div class="big">${fmt(st.spent)}</div><p class="small">Set a monthly budget under <button class="link" data-go="cats">Budgets</button> to see what's left.</p>`;
+  }
+  const cats = data.cats.filter(c => !NOT_SPENDING.has(c.id) && (st.byCat[c.id] || c.budget));
+  cats.sort((a, b) => (st.byCat[b.id] || 0) - (st.byCat[a.id] || 0));
+  const catRows = cats.map(c => {
+    const s = st.byCat[c.id] || 0, b = +c.budget || 0;
+    return `<div class="cat" data-cat="${c.id}"><span class="dot" style="background:${c.color}"></span><span>${esc(c.name)}</span><span class="amt">${fmt(s)}${b ? ` <span class="muted">/ ${fmt(b)}</span>` : ""}</span>
+      ${b ? `<div class="bar${s > b ? " over" : ""}"><i style="width:${Math.min(100, s / b * 100)}%;background:${s > b ? "" : c.color}"></i></div>` : ""}</div>`;
+  }).join("");
+  // six months of spending
+  const keys = []; { const save = month; for (let i = 5; i >= 0; i--) { month = save; shiftMonth(-i); keys.push(month); } month = save; }
+  const vals = keys.map(k => monthStats(k).spent), max = Math.max(...vals, budget, 1);
+  const trend = keys.map((k, i) => `<div class="${k === month ? "cur" : ""}"><span>${vals[i] ? Math.round(vals[i]) : ""}</span><i style="height:${vals[i] / max * 80}%"></i><span>${MONTHS[+k.slice(5) - 1].slice(0, 3)}</span></div>`).join("");
+  const sent = data.sent && devUrl("display") && cfg.sendBudget ? `<p class="muted">Sent to the display ${new Date(data.sent).toLocaleString("lv-LV", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" })}</p>` : "";
+  return monthNav() + `<div class="card">${head}</div>
+    <div class="card"><div class="row"><h2 style="margin:0">Where it went</h2><span class="muted">${st.income ? "income " + fmt(st.income) : ""}</span></div>${catRows || `<p class="muted">Nothing spent this month.</p>`}</div>
+    <div class="card"><h2>Last six months</h2><div class="trend">${trend}</div></div>
+    <p class="muted" style="text-align:center">${lastTx ? "Latest transaction this month: " + lastTx.date : "No transactions this month"} · ${data.tx.length} in total</p>${sent}`;
+}
+function listHtml() {
+  const q = filter.q.toLowerCase();
+  let rows = data.tx.filter(t => monthKey(t.date) === month && (!filter.cat || t.cat === filter.cat) && (!q || textOf(t).includes(q) || String(t.amt).includes(q)));
+  const total = rows.filter(t => !NOT_SPENDING.has(t.cat) && t.cur === "EUR").reduce((s, t) => s - t.amt, 0);
+  const shown = rows.slice(0, listLimit); let lastDay = "", html = "";
+  for (const t of shown) {
+    if (t.date !== lastDay) { lastDay = t.date; html += `<div class="day">${new Date(t.date + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</div>`; }
+    const c = catById(t.cat);
+    html += `<div class="tx" data-tx="${t.id}"><span class="who">${esc(t.party || t.desc || "(no description)")}</span><span class="amt${t.amt > 0 ? " in" : ""}">${t.amt > 0 ? "+" : ""}${fmt(t.amt, true).replace(" €", t.cur === "EUR" ? " €" : " " + esc(t.cur))}</span>
+      <span class="what">${esc(t.party ? t.desc : "")} ${esc(t.acct)}</span><span class="pill"><span class="dot" style="display:inline-block;width:7px;height:7px;background:${c.color};margin-right:4px"></span>${esc(c.name)}</span></div>`;
+  }
+  const chips = [`<button class="chip${!filter.cat ? " on" : ""}" data-fcat="">All</button>`].concat(data.cats.map(c => `<button class="chip${filter.cat === c.id ? " on" : ""}" data-fcat="${c.id}">${esc(c.name)}</button>`)).join("");
+  return monthNav() + `<input id="q" type="search" placeholder="Search payee, description or amount" value="${esc(filter.q)}">
+    <div class="chips" style="margin:10px 0 4px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px">${chips}</div>
+    <div class="card" style="padding-top:6px">${rows.length ? `<p class="muted" style="margin:6px 0 0">${rows.length} transactions · spent ${fmt(total, true)}</p>` + html : `<p class="empty">Nothing here.</p>`}
+    ${rows.length > listLimit ? `<button class="secondary" id="more" style="width:100%;margin-top:10px">Show more</button>` : ""}</div>`;
+}
+function importHtml() {
+  const hist = data.imports.map(i => `<div class="tx" style="cursor:default"><span class="who">${esc(i.name)}</span><span class="muted">${new Date(i.at).toLocaleDateString("lv-LV")}</span>
+    <span class="what">${esc(i.bank)} · ${i.from || ""} to ${i.to || ""}</span><span class="pill">+${i.added}${i.dup ? `, ${i.dup} known` : ""}</span></div>`).join("");
+  return `<div class="card"><h2>Add a bank statement</h2>
+    <p class="small">Pick one or more files. Overlapping periods are fine: transactions already here are skipped.</p>
+    <button class="primary" id="pick">Choose statement files</button>
+    <p class="help"><b>Citadele:</b> in the internet bank or app, open the account statement, choose the period and download it as <b>XML</b> (FiDAViSta or ISO 20022) or CSV/Excel.</p>
+    <p class="help"><b>Revolut:</b> in the app, open the account → ⋯ → Statement → <b>Excel</b> (or CSV), choose the period, and share it to Rīts or save it and pick it here.</p>
+    <p class="help">Everything stays on this phone. Nothing is uploaded anywhere.</p></div>
+    ${hist ? `<div class="card"><h2>Imported</h2>${hist}</div>` : ""}`;
+}
+function catsHtml() {
+  const rows = data.cats.filter(c => !NOT_SPENDING.has(c.id)).map(c => `<div class="row" style="padding:6px 0"><span style="display:flex;gap:10px;align-items:center;flex:1"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</span>
+    <input style="width:110px;text-align:right" inputmode="decimal" data-budget="${c.id}" value="${c.budget || ""}" placeholder="no limit" aria-label="Monthly budget for ${esc(c.name)}"></div>`).join("");
+  const rules = data.rules.map((r, i) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="small">"${esc(r.word)}" → ${esc(catById(r.cat).name)}</span><button class="secondary" data-delrule="${i}">Remove</button></div>`).join("");
+  return `<div class="card"><h2>Monthly budget</h2>
+    <label for="mb">Total for the month (€)</label><input id="mb" inputmode="decimal" value="${data.monthBudget || ""}" placeholder="sum of the categories below">
+    <p class="help">Leave empty to use the sum of the category limits. This is what the display's "Budget left" quarter shows.</p></div>
+    <div class="card"><h2>By category (€ a month)</h2>${rows}<button class="primary" id="saveBudgets" style="margin-top:12px">Save budgets</button></div>
+    <div class="card"><h2>Your rules</h2>${rules || `<p class="muted">None yet. When you change a transaction's category you can tell the app to do the same for that payee every time.</p>`}</div>`;
+}
+function bindBudget() {
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { shiftMonth(+b.dataset.m); renderBudget(); });
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { sub = b.dataset.go; renderBudget(); });
+  document.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { filter = { cat: b.dataset.cat, q: "" }; sub = "list"; renderBudget(); });
+  document.querySelectorAll("[data-fcat]").forEach(b => b.onclick = () => { filter.cat = b.dataset.fcat || null; renderBudget(); });
+  document.querySelectorAll("[data-tx]").forEach(b => b.onclick = () => editTx(b.dataset.tx));
+  document.querySelectorAll("[data-delrule]").forEach(b => b.onclick = () => { data.rules.splice(+b.dataset.delrule, 1); recategorize(); saveData(); renderBudget(); syncDisplay(); });
+  const q = $("#q"); if (q) q.oninput = () => { filter.q = q.value; const pos = q.selectionStart; renderBudget(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
+  const more = $("#more"); if (more) more.onclick = () => { listLimit += 300; renderBudget(); };
+  const pick = $("#pick"); if (pick) pick.onclick = () => $("#filePick").click();
+  const sb = $("#saveBudgets"); if (sb) sb.onclick = () => {
+    data.monthBudget = parseNumber($("#mb").value) || 0;
+    document.querySelectorAll("[data-budget]").forEach(i => { catById(i.dataset.budget).budget = parseNumber(i.value) || 0; });
+    saveData(); syncDisplay(); toast("Budgets saved");
+  };
+}
+function editTx(id) {
+  const t = data.tx.find(x => x.id === id); if (!t) return;
+  const word = (t.party || t.desc).replace(/\s+/g, " ").trim().split(" ").slice(0, 2).join(" ");
+  openSheet(fmt(t.amt, true), `<p style="margin:4px 0 0"><b>${esc(t.party || "(no payee)")}</b></p><p class="small" style="margin:2px 0">${esc(t.desc)}</p>
+    <p class="muted">${t.date} · ${esc(t.acct)}${t.cur !== "EUR" ? " · " + esc(t.cur) + " (not counted in the € budget)" : ""}</p>
+    <div class="catgrid">${data.cats.map(c => `<button data-pickcat="${c.id}" class="${c.id === t.cat ? "on" : ""}"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}</button>`).join("")}</div>
+    <div class="toggle"><span class="small">Do the same for everything containing</span><input type="checkbox" id="always" checked></div>
+    <input id="ruleWord" value="${esc(word)}" aria-label="Words to match" style="margin-top:6px">
+    <button class="secondary" id="delTx" style="margin-top:16px;width:100%">Delete this transaction</button>`);
+  document.querySelectorAll("[data-pickcat]").forEach(b => b.onclick = () => {
+    const cat = b.dataset.pickcat, w = $("#ruleWord").value.trim();
+    if ($("#always").checked && w.length >= 3) {
+      data.rules = data.rules.filter(r => r.word.toLowerCase() !== w.toLowerCase());
+      data.rules.unshift({ word: w, cat });
+      const before = data.tx.filter(x => !x.manual && textOf(x).includes(w.toLowerCase())).length;
+      recategorize(); toast(`${before} transaction${before === 1 ? "" : "s"} now in ${catById(cat).name}`);
+    } else { t.cat = cat; t.manual = true; }
+    saveData(); closeSheet(); renderBudget(); syncDisplay();
+  });
+  $("#delTx").onclick = () => { if (confirm("Delete this transaction?")) { data.tx = data.tx.filter(x => x.id !== id); saveData(); closeSheet(); renderBudget(); syncDisplay(); } };
+}
+
+// ---------- sheet ----------
+function openSheet(title, html) { $("#sheetTitle").textContent = title; $("#sheetBody").innerHTML = html; if (!$("#sheet").open) $("#sheet").showModal(); }
+function closeSheet() { $("#sheet").close(); }
+$("#sheetClose").onclick = closeSheet;
+$("#sheet").addEventListener("click", e => { if (e.target.id === "sheet") closeSheet(); });
+
+// ---------- budget on the e-ink display ----------
+let syncing = false;
+async function syncDisplay() {
+  if (!cfg.sendBudget || !devUrl("display") || syncing) return;
+  const k = monthKey(todayKey()), total = totalBudget();
+  if (!total) return;
+  syncing = true;
+  const r = await http("POST", devUrl("display") + "/api/budget", { month: k, total, spent: Math.round(monthStats(k).spent * 100) / 100 });
+  syncing = false;
+  if (r.status === 200) { data.sent = new Date().toISOString(); saveData(); }
+}
+
+// ---------- home ----------
+let homeTimer, homeState = { display: null, tv: null };
+const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function renderHome() {
+  const d = new Date(), k = monthKey(todayKey()), st = monthStats(k), budget = totalBudget(), left = budget - st.spent;
+  const ds = homeState.display, tv = homeState.tv;
+  const dispUrl = devUrl("display"), tvUrl = devUrl("tv");
+  const displayCard = !dispUrl ? `<div class="card"><h2>E-ink display</h2><p class="small">Not set up yet.</p><button class="secondary" data-open="settings">Find it</button></div>` :
+    `<div class="card"><div class="row"><h2 style="margin:0">E-ink display</h2><span class="status ${ds ? "ok" : ds === false ? "bad" : ""}">${ds ? "updated " + esc(ds.lastFull || "") : ds === false ? "not reachable" : "…"}</span></div>
+      <div class="screen">${ds ? `<img src="${dispUrl}/screen.bmp?r=${ds.renders}" alt="What the display shows">` : `<div class="none">${ds === false ? "Not on home Wi-Fi, or the display is off" : "Loading…"}</div>`}</div>
+      <div class="chips"><button class="chip" id="dRefresh"${ds ? "" : " disabled"}>Refresh now</button><button class="chip" data-open="display">Change quarters</button></div></div>`;
+  const left2 = l => { const m = Math.ceil(l / 1000); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
+  const tvCard = !tvUrl ? `<div class="card"><h2>TV</h2><p class="small">Not set up yet.</p><button class="secondary" data-open="settings">Find it</button></div>` :
+    `<div class="card"><div class="row"><h2 style="margin:0">TV</h2><span class="status ${tv ? "ok" : tv === false ? "bad" : ""}">${tv ? esc((tv.launchers.find(l => l.id === tv.launcher) || {}).name || tv.launcher) : tv === false ? "TV off or away" : "…"}</span></div>
+      ${tv ? `<p class="muted" style="margin:10px 0 6px">Launcher</p><div class="chips">${tv.launchers.map(l => `<button class="chip${l.id === tv.launcher ? " on" : ""}" data-launcher="${esc(l.id)}">${esc(l.name)}</button>`).join("")}</div>
+      <p class="muted" style="margin:14px 0 6px">Kitchen timer</p>
+      <div class="timers">${tv.timers.map(t => `<div class="timer"><span>${esc(t.label || "Timer")}</span><span>${left2(t.leftMs)} <button data-deltimer="${t.id}" aria-label="Stop">×</button></span></div>`).join("")}</div>
+      <div class="chips">${[3, 5, 10, 15, 30].map(m => `<button class="chip" data-timer="${m}">${m} min</button>`).join("")}</div>` : ""}
+      <div class="chips" style="margin-top:12px"><button class="chip" data-open="tv">All TV settings</button></div></div>`;
+  const budgetCard = `<div class="card"><div class="row"><h2 style="margin:0">Budget, ${MONTHS[d.getMonth()]}</h2><button class="link" data-open="budget">Open</button></div>
+    ${!data.tx.length ? `<p class="small">Import a Citadele or Revolut statement to start.</p><button class="secondary" id="hImport">Import</button>` :
+      `<div class="big" style="margin-top:8px">${budget ? fmt(Math.abs(left)) : fmt(st.spent)}</div><p class="small" style="margin:2px 0 10px">${budget ? (left >= 0 ? "left of " : "over a budget of ") + fmt(budget) + ` · spent ${fmt(st.spent)}` : "spent this month"}</p>
+      ${budget ? `<div class="bar${left < 0 ? " over" : ""}"><i style="width:${Math.min(100, st.spent / budget * 100)}%"></i></div>` : ""}
+      <p class="muted">Latest transaction: ${data.tx[0]?.date || "-"}. Import a new statement to bring it up to date.</p>`}</div>`;
+  $("#home").innerHTML = `<p class="muted" style="margin:0 0 10px">${WEEK[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}</p>` + budgetCard + displayCard + tvCard;
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => show(b.dataset.open));
+  const hi = $("#hImport"); if (hi) hi.onclick = () => { show("budget"); sub = "import"; renderBudget(); };
+  const dr = $("#dRefresh"); if (dr) dr.onclick = async () => { dr.disabled = true; const r = await http("POST", dispUrl + "/api/refresh", {}); toast(r.status === 200 ? "The display is fetching new data. About 20 seconds." : "The display didn't answer"); setTimeout(pollHome, 25000); };
+  document.querySelectorAll("[data-launcher]").forEach(b => b.onclick = async () => { const r = await http("POST", tvUrl + "/api/launcher", { id: b.dataset.launcher }); if (r.status === 200) { homeState.tv = JSON.parse(r.body); renderHome(); } else toast("The TV didn't answer"); });
+  document.querySelectorAll("[data-timer]").forEach(b => b.onclick = async () => { const m = +b.dataset.timer; const r = await http("POST", tvUrl + "/api/timer", { label: m + " min", seconds: m * 60 }); if (r.status === 200) { homeState.tv = JSON.parse(r.body); renderHome(); toast(m + "-minute timer on the TV"); } else toast("The TV didn't answer"); });
+  document.querySelectorAll("[data-deltimer]").forEach(b => b.onclick = async () => { const r = await http("DELETE", tvUrl + "/api/timer?id=" + b.dataset.deltimer); if (r.status === 200) { homeState.tv = JSON.parse(r.body); renderHome(); } });
+  clearTimeout(homeTimer); homeTimer = setTimeout(pollHome, homeState.display === null && homeState.tv === null ? 0 : 15000);
+}
+async function pollHome() {
+  if (tab !== "home") return;
+  const [d, t] = await Promise.all([
+    devUrl("display") ? getJson(devUrl("display") + "/api/state").catch(() => false) : null,
+    devUrl("tv") ? getJson(devUrl("tv") + "/api/state").catch(() => false) : null]);
+  homeState = { display: d, tv: t };
+  if (tab === "home") renderHome();
+}
+
+// ---------- settings ----------
+function renderSettings() {
+  $("#settings").innerHTML = `<div class="card"><h2>Devices on your Wi-Fi</h2>
+    <label for="sDisplay">E-ink display address</label><input id="sDisplay" value="${esc(cfg.display)}" placeholder="rits.local or 192.168.1.116" autocapitalize="off" autocorrect="off">
+    <label for="sTv">TV launcher address</label><input id="sTv" value="${esc(cfg.tv)}" placeholder="192.168.1.50:8765" autocapitalize="off" autocorrect="off">
+    <p class="help">The TV shows its address in any launcher's settings menu.</p>
+    <div class="chips" style="margin-top:12px"><button class="primary" id="sSave" style="width:auto">Save</button><button class="secondary" id="sScan">Find on Wi-Fi</button></div>
+    <div class="found" id="found"></div></div>
+    <div class="card"><h2>Budget on the display</h2>
+    <div class="toggle"><span class="small">Send "left this month" to the e-ink display whenever the budget changes</span><input type="checkbox" id="sSend"${cfg.sendBudget ? " checked" : ""}></div>
+    <p class="help">Only the month's total budget and what's spent are sent. Choose the "Budget left" quarter on the Display tab to show it.</p></div>
+    <div class="card"><h2>Your budget data</h2><p class="small">${data.tx.length} transactions, kept only in this app on this phone.</p>
+    <div class="chips"><button class="secondary" id="sExport">Save a backup</button><button class="secondary" id="sImport">Restore a backup</button><button class="secondary" id="sWipe">Delete all</button></div></div>
+    <p class="muted" style="text-align:center">Rīts 1.0</p>`;
+  $("#sSave").onclick = () => { cfg.display = $("#sDisplay").value.trim(); cfg.tv = $("#sTv").value.trim(); store.save("devices", cfg); homeState = { display: null, tv: null }; frames.display = frames.tv = undefined; toast("Saved"); syncDisplay(); };
+  $("#sSend").onchange = e => { cfg.sendBudget = e.target.checked; store.save("devices", cfg); syncDisplay(); };
+  $("#sScan").onclick = async () => {
+    const f = $("#found");
+    if (!window.Native) { f.innerHTML = `<p class="muted">Finding devices works in the Android app.</p>`; return; }
+    f.innerHTML = `<p class="muted">Looking around your network… (up to half a minute)</p>`;
+    const r = await nativeCall("scan"); if (r.status !== 200) { f.innerHTML = `<p class="muted">The phone isn't on a Wi-Fi network.</p>`; return; }
+    const o = JSON.parse(r.body);
+    const btn = (kind, a) => `<button class="secondary" data-use="${kind}" data-addr="${esc(a)}">Use ${kind === "display" ? "display" : "TV"} at ${esc(a)}</button>`;
+    f.innerHTML = o.displays.map(a => btn("display", a)).join("") + o.tvs.map(a => btn("tv", a)).join("") || `<p class="muted">Nothing found on ${esc(o.network)}. Is the display plugged in and the TV on?</p>`;
+    f.querySelectorAll("[data-use]").forEach(b => b.onclick = () => { cfg[b.dataset.use] = b.dataset.addr; store.save("devices", cfg); frames[b.dataset.use] = undefined; homeState = { display: null, tv: null }; renderSettings(); toast("Saved"); syncDisplay(); });
+  };
+  $("#sExport").onclick = async () => {
+    const text = JSON.stringify({ app: "rits", version: 1, saved: new Date().toISOString(), budget: data }, null, 1);
+    const name = "rits-budget-" + todayKey() + ".json";
+    if (window.Native) { const r = await nativeCall("saveAs", name, "application/json", text); toast(r.status === 200 ? "Backup saved" : "Not saved"); }
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click(); }
+  };
+  $("#sImport").onclick = () => $("#backupPick").click();
+  $("#sWipe").onclick = () => { if (confirm("Delete all transactions, budgets and rules from this phone? Save a backup first if you might want them.")) { localStorage.clear(); Object.assign(data, { tx: [], rules: [], imports: [], mappings: {}, monthBudget: 0, sent: null }); data.cats.forEach(c => c.budget = 0); saveData(); renderSettings(); toast("Deleted"); } };
+}
+$("#backupPick").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const o = JSON.parse(await f.text());
+    if (o.app !== "rits" || !o.budget || !Array.isArray(o.budget.tx)) throw new Error("not a Rīts backup");
+    if (!confirm(`Replace the budget on this phone with the backup from ${String(o.saved).slice(0, 10)} (${o.budget.tx.length} transactions)?`)) return;
+    Object.keys(data).forEach(k => delete data[k]); Object.assign(data, o.budget); saveData(); toast("Backup restored"); renderSettings();
+  } catch (err) { toast("Couldn't restore: " + err.message); }
+};
+
+recategorize();
+show("home");
+syncDisplay();
+</script></body></html>

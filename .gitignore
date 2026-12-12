@@ -1,0 +1,5 @@
+build/
+Rits.apk
+release.keystore
+*.keystore
+*.idsig
