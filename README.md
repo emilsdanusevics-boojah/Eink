@@ -39,3 +39,18 @@ Like the TV launcher, without Gradle (Debian/Ubuntu packages: `aapt dalvik-excha
 ## Install
 
 Open `Rits.apk` on the phone and allow installs from that source. Requires Android 8.0 or later.
+
+## Display firmware
+
+`firmware/Rits_Panel/` is the firmware for the e-ink display: a Waveshare 7.5" V2 (800×480, black and white) on the Waveshare ESP32 e-Paper driver board. The screen is split into four quarters, and each one shows a module you choose on the phone page: weather, rain, departures, electricity prices, budget and more.
+
+**First upload (USB, Arduino IDE):**
+
+1. Install the board support: **esp32** by Espressif (Boards Manager).
+2. Install the libraries: **GxEPD2**, **U8g2_for_Adafruit_GFX**, **ArduinoJson** (7.x), **Adafruit GFX Library**.
+3. Open `firmware/Rits_Panel/Rits_Panel.ino` and set `WIFI_SSID` and `WIFI_PASS` near the top. Don't commit your real Wi-Fi details: this repository is public.
+4. Board: **ESP32 Dev Module**. Partition Scheme: **Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)**. Choose the port, then Upload.
+
+**After that, over Wi-Fi:** open `http://rits.local/` (or the IP address on the boot screen) for the control page. Use **Export compiled binary** in the Arduino IDE, then upload the `.bin` under **Firmware update**. The display also appears as the network port **rits** in the Arduino IDE.
+
+Settings (layout, refresh times, quiet hours, guest Wi-Fi, budget sheet) are saved on the board, so updates keep them.
