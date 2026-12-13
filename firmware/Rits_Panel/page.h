@@ -38,6 +38,8 @@ input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);borde
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .walk{display:grid;grid-template-columns:1fr 84px;gap:8px;align-items:center;margin-top:8px}
 .walk span{font-size:15px}
+.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;margin-top:14px}
+.check input{width:22px;height:22px;min-height:0;margin:0;flex:none}
 .job{display:grid;grid-template-columns:1fr 150px 44px;gap:8px;margin-top:8px}
 .job button{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:10px;cursor:pointer;font-size:20px;line-height:1}
 details{border-top:1px solid var(--line);padding:12px 0 2px}
@@ -64,6 +66,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .opt small{color:var(--muted);font-size:13px}
 .opt.cur{border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
 .opt .tag{float:right;font-size:11px;background:var(--chip);color:var(--muted);padding:2px 7px;border-radius:99px;margin-left:6px}
+.preset{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.preset:first-child{border-top:0;padding-top:0}
+.preset small{grid-column:1;color:var(--muted);font-size:13px}
+.preset .btns{grid-row:1/3;grid-column:2;display:flex;gap:6px}
+.preset .btns button{padding:8px 11px}
+.addrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
+.awaybox{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.awaybox b{font-size:17px}
+.awaybox button,.tag-row button,.preset .btns button{white-space:nowrap;flex:none}
+.tag-row{padding:10px 0;border-top:1px solid var(--line)}
+.tag-row:first-child{border-top:0;padding-top:0}
+.tag-row .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tag-row code{display:block;font-size:12px;color:var(--muted);word-break:break-all;margin-top:4px}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(150%);background:var(--accent);color:var(--accent-ink);padding:11px 16px;border-radius:12px;font-size:14px;transition:transform .25s,opacity .25s;opacity:0;pointer-events:none;max-width:calc(100% - 32px);z-index:10}
 #toast.show{transform:translateX(-50%) translateY(0);opacity:1}
 </style></head><body><main>
@@ -74,7 +89,30 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="grid" id="grid"></div></div>
   <p class="hint">Tap a quarter to choose what it shows.</p>
   <button id="refresh" class="primary">Refresh display now</button>
+  <button id="liveBtn" class="secondary" style="width:100%;margin-top:8px">Live transport map for 10 minutes</button>
   <p id="meta" class="muted"></p>
+</section>
+
+
+<section class="card">
+  <h2>Away</h2>
+  <div class="awaybox"><div><b id="awayState">…</b><p class="help" id="awayHelp" style="margin:2px 0 0"></p></div><button class="secondary" id="awayBtn">…</button></div>
+  <div class="row"><div><label for="awayPreset">While away, show</label><select id="awayPreset"></select></div>
+  <div><label for="awayRefreshMinutes">Refresh while away</label><select id="awayRefreshMinutes"><option value="30">every 30 min</option><option value="60">every hour</option><option value="120">every 2 hours</option><option value="240">every 4 hours</option></select></div></div>
+  <p class="help">A sticker at the front door switches this: tap it when you leave and again when you're back. Coming back puts your usual quarters back and fetches fresh data.</p>
+</section>
+
+<section class="card">
+  <h2>Saved layouts</h2>
+  <div id="presets"></div>
+  <div class="addrow"><input id="presetName" maxlength="23" placeholder="Name, e.g. Morning" aria-label="Name for the current layout"><button class="secondary" id="presetSave">Save current</button></div>
+  <p class="help">Saves the four quarters shown above. Switch with a tap here or with an NFC sticker.</p>
+</section>
+
+<section class="card">
+  <h2>NFC stickers</h2>
+  <p class="help" id="tagHelp" style="margin-top:0"></p>
+  <div id="tags" style="margin-top:10px"></div>
 </section>
 
 <section class="card">
@@ -87,6 +125,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="row"><div><label for="quietFrom">Pause from</label><select id="quietFrom"></select></div>
     <div><label for="quietTo">until</label><select id="quietTo"></select></div></div>
     <p class="help">No automatic refreshes in this window. Set both to the same hour to never pause.</p>
+    <label class="check"><input type="checkbox" id="sleepWhenQuiet"> Sleep during the pause</label>
+    <p class="help">Saves battery: the board switches off its Wi-Fi until the pause ends, so this page and the app can't reach it then. It shows "Nakts pauze" on the screen before it goes.</p>
+  </details>
+  <details><summary>Battery</summary>
+    <label for="batteryPin">Battery sensor</label>
+    <select id="batteryPin"><option value="0">none (USB or a power bank)</option><option value="35">GPIO 35</option><option value="34">GPIO 34</option><option value="32">GPIO 32</option><option value="33">GPIO 33</option><option value="36">GPIO 36 (VP)</option><option value="39">GPIO 39 (VN)</option></select>
+    <div class="row"><div><label for="batteryRatio">Divider ratio</label><input id="batteryRatio" type="number" min="1" max="6" step="0.01" inputmode="decimal"></div>
+    <div><label for="batteryLow">Warn at</label><select id="batteryLow"><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="25">25%</option><option value="30">30%</option></select></div></div>
+    <p class="help" id="batteryNow"></p>
+    <p class="help">For a LiPo or 18650 cell: two equal resistors (100 kΩ) from the battery's + to GND, with the middle to the chosen pin; ratio 2. If the reading is off, measure the battery with a multimeter and set ratio = ratio × real ÷ shown. Below the warning level the display shows "Zema baterija" and the app notifies you; nearly empty, it shows "Baterija gandrīz tukša" and switches off until it's charged.</p>
   </details>
   <details><summary>Walking time to the stops</summary><div id="walks"></div>
     <p class="help">Used by the Leave-by quarter.</p></details>
@@ -134,16 +182,58 @@ function render(){
   if(!g.children.length)for(let q=0;q<4;q++){const b=document.createElement("button");b.className="q";b.onclick=()=>pick(q);b.appendChild(document.createElement("span"));g.appendChild(b)}
   [...g.children].forEach((b,q)=>{b.firstChild.textContent=modName(S.settings.layout[q]);b.setAttribute("aria-label",QN[q]+": "+modName(S.settings.layout[q])+". Tap to change.")});
   if(S.renders!==shown){shown=S.renders;$("#shot").src="/screen.bmp?r="+S.renders}
-  $("#meta").textContent="Last full refresh "+(S.lastFull||"not yet")+" · next "+S.nextFull+(S.quiet?" · paused for the night":"");
+  $("#meta").textContent=S.liveMapLeft?"Live map: "+Math.ceil(S.liveMapLeft/60)+" min left, then the quarters come back":"Last full refresh "+(S.lastFull||"not yet")+" · next "+S.nextFull+(S.quiet?" · paused for the night":"")+(S.settings.away?" · away":"");
+  const bt=S.battery;
+  $("#batteryNow").textContent=!bt?"":bt.ok?`Now: ${bt.percent}% (${bt.volts.toFixed(2)} V)${bt.low?", low":""}.`:`No reading on this pin (${bt.volts.toFixed(2)} V). Check the wiring, the pin and the ratio.`;
+  if(bt&&bt.ok)$("#meta").textContent+=" · battery "+bt.percent+"%"+(bt.low?", charge soon":"");
+  $("#liveBtn").textContent=S.liveMapLeft?"Stop the live map":"Live transport map for 10 minutes";
   if(!formFilled)fillForm();
+  renderAway();renderPresets();renderTags();
   $("#sources").innerHTML=S.sources.filter(s=>s.used).map(s=>`<tr><td><span class="dot ${s.ok?"ok":s.error?"bad":""}"></span>${s.name}${s.error?`<br><small style="color:var(--bad)">${esc(s.error)}</small>`:""}</td><td>${s.ok||"not yet"}</td></tr>`).join("")||"<tr><td>Nothing on screen needs data from the internet.</td><td></td></tr>";
   $("#dev").textContent=`Firmware ${S.version} · ${S.ip} · Wi-Fi ${S.rssi} dBm · up ${S.uptime} · ${Math.round(S.heap/1024)} KB free`;
+}
+
+// ---------- away, saved layouts, stickers ----------
+let inApp=false;
+window.addEventListener("message",e=>{if(e.source===parent&&e.data&&e.data.rits==="app"){inApp=true;inAppNfc=e.data.nfc;if(S)renderTags()}});
+let inAppNfc=false;
+if(parent!==window)parent.postMessage({rits:"hello"},"*");
+function sinceText(t){const d=new Date(t*1000),n=new Date(),hm=d.toTimeString().slice(0,5);return d.toDateString()===n.toDateString()?hm:d.getDate()+"."+(d.getMonth()+1)+". "+hm}
+function renderAway(){
+  const c=S.settings;
+  $("#awayState").textContent=c.away?"Away since "+sinceText(c.awaySince):"Home";
+  $("#awayHelp").textContent=c.away?"Refreshing every "+c.awayRefreshMinutes+" minutes, no live transport updates.":"Refreshing as set below in Settings.";
+  $("#awayBtn").textContent=c.away?"I'm back":"I'm leaving";
+  const ap=$("#awayPreset");
+  if(document.activeElement!==ap){ap.innerHTML="";ap.add(new Option("the same quarters",0));c.presets.forEach(p=>ap.add(new Option(p.name,p.id)));ap.value=c.awayPreset}
+  if(document.activeElement!==$("#awayRefreshMinutes"))$("#awayRefreshMinutes").value=c.awayRefreshMinutes;
+}
+$("#liveBtn").onclick=async()=>{try{const r=await post("/api/tap",{tag:"livemap",from:"page"});toast((await r.json()).message);setTimeout(load,1500);setTimeout(load,6000)}catch(e){toast("Didn't work: "+e.message)}};
+$("#awayBtn").onclick=async()=>{try{const r=await post("/api/tap",{tag:S.settings.away?"home":"away",from:"page"});toast((await r.json()).message);setTimeout(load,1500);setTimeout(load,8000)}catch(e){toast("Didn't work: "+e.message)}};
+for(const id of["awayPreset","awayRefreshMinutes"])$("#"+id).onchange=async()=>{try{await post("/api/settings",{[id]:+$("#"+id).value});toast("Saved");setTimeout(load,1000)}catch(e){toast("Could not save: "+e.message)}};
+function renderPresets(){
+  const c=S.settings,el=$("#presets");
+  el.innerHTML=c.presets.length?c.presets.map(p=>`<div class="preset"><b>${esc(p.name)}</b><small>${p.layout.map(modName).map(esc).join(" · ")}</small><div class="btns"><button class="secondary" data-apply="${p.id}">Show</button><button class="secondary" data-del="${p.id}" aria-label="Delete ${esc(p.name)}">×</button></div></div>`).join(""):`<p class="help" style="margin:0">None yet.</p>`;
+  el.querySelectorAll("[data-apply]").forEach(b=>b.onclick=async()=>{try{const r=await post("/api/presets",{op:"apply",id:+b.dataset.apply});toast((await r.json()).message+" Drawing…");setTimeout(load,4000);setTimeout(load,12000)}catch(e){toast("Didn't work: "+e.message)}});
+  el.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const p=c.presets.find(p=>p.id==b.dataset.del);if(!confirm(`Delete "${p.name}"? A sticker for it will stop working.`))return;try{await post("/api/presets",{op:"delete",id:p.id});toast("Deleted");load()}catch(e){toast("Didn't work: "+e.message)}});
+}
+$("#presetSave").onclick=async()=>{const name=$("#presetName").value.trim();if(!name){$("#presetName").focus();return}
+  const same=S.settings.presets.find(p=>p.name.toLowerCase()==name.toLowerCase());
+  if(same&&!confirm(`Replace "${same.name}" with the quarters shown now? Its sticker keeps working.`))return;
+  try{await post("/api/presets",{op:"save",name,id:same?same.id:0});$("#presetName").value="";toast("Saved \""+name+"\"");load()}catch(e){toast("Could not save: "+e.message)}};
+function renderTags(){
+  const host=location.host,list=[{tag:"door",name:"Front door",what:"Away when you leave, home when you're back"},{tag:"livemap",name:"Live transport map",what:"The whole screen for 10 minutes, every 30 seconds. Tap again to stop."}].concat(S.settings.presets.map(p=>({tag:"layout/"+p.id,name:"Layout: "+p.name,what:p.layout.map(modName).join(" · ")})));
+  $("#tagHelp").innerHTML=inApp?(inAppNfc?"Tap <b>Write</b>, then hold a sticker to the back of the phone. Reading works with the phone unlocked; the Rīts app does the rest.":"This phone has no NFC, or it's switched off in Android settings."):"Write these with the <b>Rīts app</b> (Display tab, this page) for phones that have it. For any other phone, write the link with an app like NFC Tools: tapping opens it in the browser. The display's address must stay the same, so reserve it in your router.";
+  $("#tags").innerHTML=list.map(t=>`<div class="tag-row"><div class="top"><div><b>${esc(t.name)}</b><br><small style="color:var(--muted)">${esc(t.what)}</small></div>${inApp?`<button class="secondary" data-write="${esc(t.tag)}" data-name="${esc(t.name)}"${inAppNfc?"":" disabled"}>Write</button>`:`<button class="secondary" data-copy="http://${host}/tap/${esc(t.tag)}">Copy link</button>`}</div><code>${inApp?"rits://tap/"+esc(t.tag):"http://"+esc(host)+"/tap/"+esc(t.tag)}</code></div>`).join("");
+  $("#tags").querySelectorAll("[data-write]").forEach(b=>b.onclick=()=>parent.postMessage({rits:"writeTag",tag:b.dataset.write,name:b.dataset.name},"*"));
+  $("#tags").querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast("Copied")}catch(e){prompt("Copy this link:",b.dataset.copy)}});
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function fillForm(){
   formFilled=true;const c=S.settings;
   for(const id of["quietFrom","quietTo"]){const s=$("#"+id);s.innerHTML="";for(let h=0;h<24;h++)s.add(new Option(String(h).padStart(2,"0")+":00",h))}
-  for(const id of["refreshMinutes","liveSeconds","quietFrom","quietTo","guestSsid","guestPass","budgetUrl"])$("#"+id).value=c[id];
+  for(const id of["refreshMinutes","liveSeconds","quietFrom","quietTo","guestSsid","guestPass","budgetUrl","batteryPin","batteryRatio","batteryLow"])$("#"+id).value=c[id];
+  $("#sleepWhenQuiet").checked=c.sleepWhenQuiet;
   $("#walks").innerHTML=S.groups.map((n,i)=>`<div class="walk"><span>${esc(n)}</span><input type="number" min="0" max="60" inputmode="numeric" value="${c.walk[i]}" aria-label="Minutes to ${esc(n)}"></div>`).join("");
   $("#jobs").innerHTML="";(c.jobs||[]).forEach(j=>addJob(j.name,j.date));
 }
@@ -155,7 +245,8 @@ function addJob(name="",date=""){
 }
 $("#addJob").onclick=()=>addJob();
 $("#save").onclick=async()=>{
-  const c={refreshMinutes:+$("#refreshMinutes").value,liveSeconds:+$("#liveSeconds").value,quietFrom:+$("#quietFrom").value,quietTo:+$("#quietTo").value,
+  const c={sleepWhenQuiet:$("#sleepWhenQuiet").checked,batteryPin:+$("#batteryPin").value,batteryRatio:+$("#batteryRatio").value||2,batteryLow:+$("#batteryLow").value,
+    refreshMinutes:+$("#refreshMinutes").value,liveSeconds:+$("#liveSeconds").value,quietFrom:+$("#quietFrom").value,quietTo:+$("#quietTo").value,
     guestSsid:$("#guestSsid").value,guestPass:$("#guestPass").value,budgetUrl:$("#budgetUrl").value.trim(),
     walk:[...$("#walks").querySelectorAll("input")].map(i=>+i.value||0),
     jobs:[...$("#jobs").children].map(d=>({name:d.children[0].value.trim(),date:d.children[1].value})).filter(j=>j.name&&j.date)};

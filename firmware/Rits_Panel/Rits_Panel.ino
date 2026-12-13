@@ -23,6 +23,7 @@
 #ifndef HOST_PREVIEW
 #include <ESPmDNS.h>
 #include <ArduinoOTA.h>
+#include <esp_sleep.h>
 #endif
 
 // ---------- Change these ----------
@@ -49,13 +50,22 @@ const MapStop MAP_STOPS[] = {
 };
 // ----------------------------------
 
-const char *FW_VERSION = "1.1";
+const char *FW_VERSION = "1.3";
+
+// Why the board went to sleep; kept through deep sleep.
+#ifndef HOST_PREVIEW
+RTC_DATA_ATTR bool sleptEmpty = false;   // empty battery: stay asleep until it's charged
+RTC_DATA_ATTR bool sleptNight = false;   // night pause: wake up quietly, no start-up screen
+#else
+bool sleptEmpty = false, sleptNight = false;
+#endif
 
 #include "namedays.h"
 #include "map.h"
 #include "settings.h"
 #include "sources.h"
 #include "modules.h"
+#include "battery.h"
 
 GxEPD2_BW<GxEPD2_750_T7, GxEPD2_750_T7::HEIGHT / 4> display(GxEPD2_750_T7(/*CS=*/15, /*DC=*/27, /*RST=*/26, /*BUSY=*/25));
 SPIClass hspi(HSPI);
@@ -65,6 +75,7 @@ time_t lastFull = 0, lastLive = 0;
 bool quarterDirty[4] = {false, false, false, false};
 bool refreshRequested = false;  // Refresh button: new data for everything, full refresh
 bool redrawRequested = false;   // settings changed: redraw with the data we have
+time_t lastPhoneChange = 0;     // keeps the board awake a while after the phone changes something
 
 bool isQuiet() {
   if (cfg.quietFrom == cfg.quietTo) return false;
@@ -72,9 +83,9 @@ bool isQuiet() {
   return cfg.quietFrom < cfg.quietTo ? (h >= cfg.quietFrom && h < cfg.quietTo) : (h >= cfg.quietFrom || h < cfg.quietTo);
 }
 
-// Full refreshes on the clock: :00, :15, :30, :45 for 15 minutes.
+// Full refreshes on the clock: :00, :15, :30, :45 for 15 minutes (less often while away).
 time_t nextFullAt() {
-  long step = cfg.refreshMinutes * 60L;
+  long step = (cfg.away ? cfg.awayRefreshMinutes : cfg.refreshMinutes) * 60L;
   return lastFull ? (lastFull / step + 1) * step : time(nullptr);
 }
 
@@ -85,6 +96,7 @@ uint16_t neededSources(int onlyQuarter = -1) {
   return m;
 }
 
+#include "tags.h"
 #include "web.h"
 
 bool fetchOne(Source id, String &err) {
@@ -152,6 +164,38 @@ void renderQuarters(const bool which[4]) {
   pushToPanel(false, x0, y0, x1 - x0, y1 - y0);
 }
 
+// ---------- sleep ----------
+
+void sleepFor(long seconds) {
+  Serial.printf("Sleeping %ld s\n", seconds);
+  display.hibernate();
+#ifndef HOST_PREVIEW
+  esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ULL);
+  esp_deep_sleep_start();
+#endif
+}
+
+// Empty battery: say so on the screen (it stays there without power) and check again every 30 min.
+void sleepEmpty() {
+  if (!sleptEmpty) {
+    drawBatteryEmpty();
+    pushToPanel(true);
+  }
+  sleptEmpty = true;
+  sleepFor(30 * 60);
+}
+
+// Night pause with "sleep" on: one last refresh with "Nakts pauze līdz 05:00", then off until then.
+void sleepUntilMorning() {
+  long secs = ((cfg.quietTo - now.tm_hour + 24) % 24) * 3600L - now.tm_min * 60L - now.tm_sec;
+  if (secs <= 0) secs += 24 * 3600L;
+  sleepingUntil = time(nullptr) + secs;
+  drawAll();
+  pushToPanel(true);
+  sleptNight = true;
+  sleepFor(secs + 20);
+}
+
 // ---------- Wi-Fi ----------
 
 bool connectWifi() {
@@ -195,6 +239,16 @@ void setup() {
   text.setBackgroundColor(GxEPD_WHITE);
   loadSettings();
   loadBudget();
+  bool quietWake = false;
+#ifndef HOST_PREVIEW
+  quietWake = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+#endif
+  readBattery();
+  // After an empty-battery sleep, wait for a clearly charged battery before starting again.
+  if (isBatteryEmpty(quietWake && sleptEmpty ? 3.65f : 3.45f)) sleepEmpty();
+  sleptEmpty = false;
+  quietWake = quietWake && sleptNight;
+  sleptNight = false;
 
   for (bool shown = false; !connectWifi();) {
     if (!shown) {
@@ -215,8 +269,10 @@ void setup() {
   ArduinoOTA.begin();
   startWebServer();
 
-  drawBootScreen();
-  pushToPanel(true);
+  if (!quietWake) {  // waking up from the night pause: straight to the quarters
+    drawBootScreen();
+    pushToPanel(true);
+  }
   updateSources(neededSources(), true);
   renderFull();
 }
@@ -233,6 +289,31 @@ void loop() {
   getLocalTime(&now, 0);
   time_t t = time(nullptr);
 
+  static unsigned long lastBattery = 0;
+  if (cfg.batteryPin && millis() - lastBattery > 60000) {
+    lastBattery = millis();
+    bool wasLow = isBatteryLow();
+    readBattery();
+    if (isBatteryEmpty()) sleepEmpty();
+    if (isBatteryLow() != wasLow) redrawRequested = true;  // show or hide the warning
+  }
+
+  // Live map sticker: the whole screen, every 30 seconds, even in quiet hours or away.
+  // Changes from the phone wait until it ends.
+  if (liveMapUntil) {
+    if (t >= liveMapUntil) {
+      liveMapUntil = 0;
+      redrawRequested = true;
+    } else {
+      if (liveMapLast && t - liveMapLast < LIVE_MAP_EVERY) return;
+      bool first = !liveMapLast;
+      liveMapLast = t;
+      updateSources(S_DEPS | S_GPS, false);
+      drawLiveMap();
+      pushToPanel(first);  // later frames: partial refresh, no flashing
+      return;
+    }
+  }
   if (refreshRequested) {
     refreshRequested = redrawRequested = false;
     for (bool &d : quarterDirty) d = false;
@@ -240,7 +321,7 @@ void loop() {
     renderFull();
     return;
   }
-  if (redrawRequested) {  // after settings: full redraw, fetching only what's due
+  if (redrawRequested) {  // after settings or the live map: full redraw, fetching only what's due
     redrawRequested = false;
     for (bool &d : quarterDirty) d = false;
     updateSources(neededSources(), false);
@@ -257,13 +338,17 @@ void loop() {
     renderQuarters(dirty);
     return;
   }
-  if (isQuiet()) return;
+  if (isQuiet()) {
+    // Not straight after start-up or a change on the phone, so there's time to fix the settings.
+    if (cfg.sleepWhenQuiet && millis() > 5 * 60000UL && t - lastPhoneChange > 5 * 60) sleepUntilMorning();
+    return;
+  }
   if (t >= nextFullAt()) {
     updateSources(neededSources(), false);
     renderFull();
     return;
   }
-  if (cfg.liveSeconds > 0 && t - lastLive >= cfg.liveSeconds) {
+  if (!cfg.away && cfg.liveSeconds > 0 && t - lastLive >= cfg.liveSeconds) {
     bool live[4];
     uint16_t m = 0;
     for (int q = 0; q < 4; q++) {

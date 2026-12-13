@@ -1046,9 +1046,12 @@ void drawQuarter(int q) {
   moduleFor(cfg.layout[q]).draw(QX[q], QY[q]);
 }
 
+void drawAwayBadge();
+
 void drawDividers() {
   canvas.drawFastVLine(399, 8, 464, BLACK);
   canvas.drawFastHLine(8, 239, 784, BLACK);
+  drawAwayBadge();
 }
 
 void drawAll() {

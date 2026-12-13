@@ -89,6 +89,11 @@ td,th{border:1px solid var(--line);padding:4px 6px;white-space:nowrap;max-width:
 .status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line)}
 .status.ok::before{background:var(--ok)}.status.bad::before{background:var(--bad)}
 .found{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.warn{margin:10px 0 0;padding:9px 12px;border-radius:10px;background:rgba(179,65,46,.12);color:var(--bad,#b3412e);font-weight:600;font-size:14px}
+#tapOverlay{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:var(--bg);padding:32px;text-align:center}
+#tapOverlay.on{display:grid}
+#tapOverlay b{display:block;font-size:56px;line-height:1;margin-bottom:16px}
+#tapOverlay p{font-size:18px;margin:0;max-width:24ch}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;background:var(--accent);color:var(--accent-ink);padding:11px 16px;border-radius:12px;font-size:14px;transition:.25s;max-width:calc(100% - 32px);z-index:10}
 #toast.show{transform:translateX(-50%);opacity:1}
 </style></head><body>
@@ -113,6 +118,7 @@ td,th{border:1px solid var(--line);padding:4px 6px;white-space:nowrap;max-width:
 
 <dialog id="sheet"><div class="sheet-head"><b id="sheetTitle"></b><button class="secondary" id="sheetClose">Close</button></div><div class="sheet-body" id="sheetBody"></div></dialog>
 <div id="toast" role="status"></div>
+<div id="tapOverlay" role="status" aria-live="polite"><div><b id="tapIcon">…</b><p id="tapMsg"></p></div></div>
 <input type="file" id="filePick" multiple accept=".csv,.xml,.xlsx,.txt,text/csv,text/xml,application/xml" hidden>
 <input type="file" id="backupPick" accept=".json,application/json" hidden>
 
@@ -145,7 +151,7 @@ const store = {
 };
 
 // ---------- settings ----------
-const cfg = Object.assign({ display: "", tv: "", sendBudget: true }, store.load("devices", {}));
+const cfg = Object.assign({ display: "", tv: "", sendBudget: true, alerts: true }, store.load("devices", {}));
 const devUrl = d => cfg[d] ? "http://" + cfg[d].replace(/^https?:\/\//, "").replace(/\/+$/, "") : "";
 
 // ---------- tabs ----------
@@ -680,7 +686,8 @@ function renderHome() {
   const ds = homeState.display, tv = homeState.tv;
   const dispUrl = devUrl("display"), tvUrl = devUrl("tv");
   const displayCard = !dispUrl ? `<div class="card"><h2>E-ink display</h2><p class="small">Not set up yet.</p><button class="secondary" data-open="settings">Find it</button></div>` :
-    `<div class="card"><div class="row"><h2 style="margin:0">E-ink display</h2><span class="status ${ds ? "ok" : ds === false ? "bad" : ""}">${ds ? "updated " + esc(ds.lastFull || "") : ds === false ? "not reachable" : "…"}</span></div>
+    `<div class="card"><div class="row"><h2 style="margin:0">E-ink display</h2><span class="status ${ds ? "ok" : ds === false ? "bad" : ""}">${ds ? "updated " + esc(ds.lastFull || "") + (ds.battery && ds.battery.ok ? " · battery " + ds.battery.percent + "%" : "") : ds === false ? "not reachable" : "…"}</span></div>
+      ${ds && ds.battery && ds.battery.ok && ds.battery.low ? `<p class="warn">Battery ${ds.battery.percent}%: charge it soon.</p>` : ""}
       <div class="screen">${ds ? `<img src="${dispUrl}/screen.bmp?r=${ds.renders}" alt="What the display shows">` : `<div class="none">${ds === false ? "Not on home Wi-Fi, or the display is off" : "Loading…"}</div>`}</div>
       <div class="chips"><button class="chip" id="dRefresh"${ds ? "" : " disabled"}>Refresh now</button><button class="chip" data-open="display">Change quarters</button></div></div>`;
   const left2 = l => { const m = Math.ceil(l / 1000); return Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0"); };
@@ -714,6 +721,51 @@ async function pollHome() {
   if (tab === "home") renderHome();
 }
 
+
+// ---------- NFC stickers ----------
+// A sticker holds rits://tap/<action>; Android opens the app with it and we pass it to the display.
+let tapBusy = false, wroteAt = 0;
+window.handleTap = (path, background) => {
+  // right after writing, the same sticker is still on the phone: don't act on it
+  if (tapBusy || Date.now() - wroteAt < 6000) return true;
+  tapBusy = true;
+  const o = $("#tapOverlay"), icon = $("#tapIcon"), msg = $("#tapMsg");
+  icon.textContent = "…"; msg.textContent = "Telling the display…"; o.classList.add("on");
+  const finish = (ok, text) => {
+    icon.textContent = ok ? "✓" : "!"; msg.textContent = text;
+    setTimeout(() => { o.classList.remove("on"); tapBusy = false; if (background && window.Native && ok) Native.finishTap(); if (tab === "home") renderHome(); }, ok ? 2200 : 4500);
+  };
+  if (!devUrl("display")) { finish(false, "Set up the display in Settings first."); return true; }
+  http("POST", devUrl("display") + "/api/tap", { tag: path }).then(r => {
+    let m = ""; try { m = JSON.parse(r.body).message; } catch (e) { m = r.body; }
+    if (r.status === 0) finish(false, "The display didn't answer. Is the phone on home Wi-Fi?");
+    else finish(r.status === 200, m || "Done");
+  });
+  return true;
+};
+// The display's own page (Display tab) asks us to write its stickers.
+window.addEventListener("message", e => {
+  const d = e.data, url = devUrl("display");
+  if (!d || typeof d !== "object" || !url) return;
+  let origin = ""; try { origin = new URL(url).origin; } catch (err) { return; }
+  if (e.origin !== origin) return;
+  if (d.rits === "hello") e.source.postMessage({ rits: "app", nfc: window.Native ? Native.nfcState() === "on" : false }, e.origin);
+  if (d.rits === "writeTag" && /^[a-z0-9/_-]{1,40}$/.test(d.tag || "")) writeSticker(d.tag, String(d.name || d.tag));
+});
+async function writeSticker(tag, name) {
+  if (!window.Native) { toast("Writing stickers works in the Android app."); return; }
+  $("#sheetTitle").textContent = "Write sticker: " + name;
+  $("#sheetBody").innerHTML = `<div style="text-align:center;padding:28px 8px 12px"><svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M2.5 9a6 6 0 0 1 0 6M21.5 9a6 6 0 0 1 0 6"/></svg>
+    <p style="font-size:17px;margin:14px 0 6px"><b>Hold a sticker to the back of the phone</b></p><p class="small">Keep it there until this changes. Anything already on the sticker is replaced.</p><p class="muted">rits://tap/${esc(tag)}</p></div>`;
+  const sheet = $("#sheet"); sheet.showModal();
+  let finished = false;
+  sheet.addEventListener("close", () => { if (!finished) Native.cancelWrite(); }, { once: true });
+  const r = await nativeCall("writeTag", "rits://tap/" + tag);
+  finished = true;
+  if (r.status === 200) { wroteAt = Date.now(); sheet.close(); toast("Sticker written. Move it away, then tap it again to try.", 5000); }
+  else if (r.body !== "cancelled") { $("#sheetBody").innerHTML = `<div style="text-align:center;padding:28px 8px"><p style="font-size:17px"><b>Not written</b></p><p class="small">${esc(r.body)}</p><button class="primary" id="wAgain">Try again</button></div>`; $("#wAgain").onclick = () => { sheet.close(); writeSticker(tag, name); }; }
+}
+
 // ---------- settings ----------
 function renderSettings() {
   $("#settings").innerHTML = `<div class="card"><h2>Devices on your Wi-Fi</h2>
@@ -725,10 +777,24 @@ function renderSettings() {
     <div class="card"><h2>Budget on the display</h2>
     <div class="toggle"><span class="small">Send "left this month" to the e-ink display whenever the budget changes</span><input type="checkbox" id="sSend"${cfg.sendBudget ? " checked" : ""}></div>
     <p class="help">Only the month's total budget and what's spent are sent. Choose the "Budget left" quarter on the Display tab to show it.</p></div>
+    <div class="card"><h2>Night pause</h2><p class="small">The display doesn't update in this window.</p>
+    <div id="quiet"><p class="muted">${devUrl("display") ? "Asking the display…" : "Set up the display first."}</p></div></div>
+    <div class="card"><h2>Warnings</h2>
+    <div class="toggle"><span class="small">Notify me when the display's battery is low, or when it stops answering while I'm home</span><input type="checkbox" id="sAlerts"${cfg.alerts ? " checked" : ""}></div>
+    <p class="help" id="alertHelp"></p>
+    <button class="secondary" id="sTestAlert" style="margin-top:8px">Send a test notification</button></div>
+    <div class="card"><h2>NFC stickers</h2><p class="small">Stickers switch the display: the front door one turns away mode on and off, others switch to a saved layout or the live transport map. Write them on the Display tab, under NFC stickers.</p>
+    <p class="help">${window.Native ? ({ on: "NFC is on.", off: "NFC is off on this phone: switch it on in Android settings.", none: "This phone has no NFC." })[Native.nfcState()] : ""}</p>
+    <button class="secondary" onclick="show('display')">Open the Display tab</button></div>
     <div class="card"><h2>Your budget data</h2><p class="small">${data.tx.length} transactions, kept only in this app on this phone.</p>
     <div class="chips"><button class="secondary" id="sExport">Save a backup</button><button class="secondary" id="sImport">Restore a backup</button><button class="secondary" id="sWipe">Delete all</button></div></div>
-    <p class="muted" style="text-align:center">Rīts 1.0</p>`;
+    <p class="muted" style="text-align:center">Rīts 1.2</p>`;
   $("#sSave").onclick = () => { cfg.display = $("#sDisplay").value.trim(); cfg.tv = $("#sTv").value.trim(); store.save("devices", cfg); homeState = { display: null, tv: null }; frames.display = frames.tv = undefined; toast("Saved"); syncDisplay(); };
+  const alertHelp = () => { const h = $("#alertHelp"); if (!h) return; h.innerHTML = !window.Native ? "Works in the Android app." : Native.notifyState() === "ask" ? `Android hasn't allowed notifications yet. <button class="link" id="sAllow">Allow</button>` : "Checks every 30 minutes in the background. With a power bank, \"not answering\" is the only warning you get: the display can't measure a power bank."; const a = $("#sAllow"); if (a) a.onclick = () => { Native.askNotifications(); setTimeout(alertHelp, 4000); }; };
+  alertHelp();
+  $("#sAlerts").onchange = e => { cfg.alerts = e.target.checked; store.save("devices", cfg); if (window.Native) { Native.scheduleAlerts(cfg.alerts); if (cfg.alerts && Native.notifyState() === "ask") Native.askNotifications(); } setTimeout(alertHelp, 3000); };
+  $("#sTestAlert").onclick = () => { if (!window.Native) { toast("Works in the Android app."); return; } if (Native.notifyState() === "ask") { Native.askNotifications(); toast("Allow notifications, then try again."); return; } Native.testAlert(); };
+  loadQuiet();
   $("#sSend").onchange = e => { cfg.sendBudget = e.target.checked; store.save("devices", cfg); syncDisplay(); };
   $("#sScan").onclick = async () => {
     const f = $("#found");
@@ -749,6 +815,24 @@ function renderSettings() {
   $("#sImport").onclick = () => $("#backupPick").click();
   $("#sWipe").onclick = () => { if (confirm("Delete all transactions, budgets and rules from this phone? Save a backup first if you might want them.")) { localStorage.clear(); Object.assign(data, { tx: [], rules: [], imports: [], mappings: {}, monthBudget: 0, sent: null }); data.cats.forEach(c => c.budget = 0); saveData(); renderSettings(); toast("Deleted"); } };
 }
+// The display's night pause (quietFrom/quietTo), edited here as well as on its own page.
+async function loadQuiet() {
+  const el = $("#quiet"), url = devUrl("display"); if (!el || !url) return;
+  let st; try { st = await getJson(url + "/api/state"); } catch (e) { el.innerHTML = `<p class="muted">Can't reach the display right now${new Date().getHours() < 7 ? " (it may be asleep for the night)" : ""}.</p>`; return; }
+  const c = st.settings, hours = sel => Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === sel ? " selected" : ""}>${String(h).padStart(2, "0")}:00</option>`).join("");
+  el.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label for="qFrom">From</label><select id="qFrom">${hours(c.quietFrom)}</select></div><div><label for="qTo">Until</label><select id="qTo">${hours(c.quietTo)}</select></div></div>
+    <p class="help">Same hour twice: never pause. Taps on stickers and changes from the phone still work during the pause.</p>
+    <div class="toggle"><span class="small">Sleep during the pause, to save battery. The phone can't reach the display then.</span><input type="checkbox" id="qSleep"${c.sleepWhenQuiet ? " checked" : ""}${"sleepWhenQuiet" in c ? "" : " disabled"}></div>
+    ${"sleepWhenQuiet" in c ? "" : `<p class="help">Sleeping needs display firmware 1.3 (it has ${esc(st.version)}).</p>`}
+    <button class="primary" id="qSave" style="margin-top:12px">Save</button>`;
+  $("#qSave").onclick = async () => {
+    const body = { quietFrom: +$("#qFrom").value, quietTo: +$("#qTo").value };
+    if ("sleepWhenQuiet" in c) body.sleepWhenQuiet = $("#qSleep").checked;
+    const r = await http("POST", url + "/api/settings", body);
+    toast(r.status === 200 ? (body.quietFrom === body.quietTo ? "Saved: no pause" : `Saved: no updates ${String(body.quietFrom).padStart(2, "0")}:00–${String(body.quietTo).padStart(2, "0")}:00`) : "The display didn't answer");
+    if (window.Native && cfg.alerts) Native.scheduleAlerts(true);  // the background check learns the new window
+  };
+}
 $("#backupPick").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
@@ -760,6 +844,11 @@ $("#backupPick").onchange = async e => {
 };
 
 recategorize();
+// background warnings: on unless switched off; ask Android once for permission to notify
+if (window.Native && cfg.display && cfg.alerts) {
+  Native.scheduleAlerts(true);
+  if (!cfg.notifyAsked && Native.notifyState() === "ask") { cfg.notifyAsked = true; store.save("devices", cfg); Native.askNotifications(); }
+}
 show("home");
 syncDisplay();
 </script></body></html>

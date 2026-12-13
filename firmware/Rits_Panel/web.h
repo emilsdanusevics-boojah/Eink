@@ -41,6 +41,13 @@ void handleState() {
   doc["lastFull"] = lastFull ? hhmm(lastFull) : "";
   doc["nextFull"] = hhmm(nextFullAt());
   doc["quiet"] = isQuiet();
+  if (cfg.batteryPin) {
+    JsonObject b = doc["battery"].to<JsonObject>();
+    b["ok"] = battery.ok;
+    b["volts"] = round(battery.volts * 100) / 100.0;
+    if (battery.ok) { b["percent"] = battery.percent; b["low"] = isBatteryLow(); }
+  }
+  doc["liveMapLeft"] = liveMapUntil ? max(0L, (long)(liveMapUntil - time(nullptr))) : 0;
   settingsToJson(doc["settings"].to<JsonObject>());
   JsonArray groups = doc["groups"].to<JsonArray>();
   for (int g = 0; g < GROUP_COUNT; g++) groups.add(GROUPS[g].title);
@@ -108,6 +115,7 @@ void handleLayout() {
   strlcpy(cfg.layout[q], id, sizeof cfg.layout[q]);
   saveSettings();
   quarterDirty[q] = true;
+  lastPhoneChange = time(nullptr);
   server.send(200, "text/plain", "ok");
 }
 
@@ -115,10 +123,12 @@ void handleSettings() {
   if (!sameOrigin()) return server.send(403, "text/plain", "wrong origin");
   JsonDocument doc;
   if (deserializeJson(doc, server.arg("plain"))) return server.send(400, "text/plain", "bad JSON");
-  doc.remove("layout");  // quarters change through /api/layout
+  doc.remove("layout");  // quarters change through /api/layout, saved layouts through /api/presets
   bool budgetChanged = doc["budgetUrl"].is<const char *>() && strcmp(doc["budgetUrl"], cfg.budgetUrl) != 0;
   settingsFromJson(doc);
   saveSettings();
+  lastPhoneChange = time(nullptr);
+  if (doc["batteryPin"].is<int>() || doc["batteryRatio"].is<float>()) { battery.ok = false; readBattery(); }
   if (budgetChanged) { source(S_BUDGET).okAt = 0; budget.ok = false; }
   redrawRequested = true;
   server.send(200, "text/plain", "ok");
@@ -163,6 +173,83 @@ void handleBudget() {
       if (strcmp(cfg.layout[q], "budget") == 0) quarterDirty[q] = true;
   }
   server.send(200, "text/plain", "ok");
+}
+
+// Saved layouts: {"op":"save","name":"Morning"} saves the current quarters ("id" overwrites one),
+// {"op":"delete","id":3}, {"op":"apply","id":3}.
+void handlePresets() {
+  if (!sameOrigin()) return server.send(403, "text/plain", "wrong origin");
+  JsonDocument doc;
+  if (deserializeJson(doc, server.arg("plain"))) return server.send(400, "text/plain", "bad JSON");
+  String op = doc["op"] | "";
+  int id = doc["id"] | 0;
+  JsonDocument out;
+  if (op == "save") {
+    String name = doc["name"] | "";
+    name.trim();
+    if (name.isEmpty()) return server.send(400, "text/plain", "needs a name");
+    Preset *p = id ? findPreset(id) : nullptr;
+    if (!p) {
+      if (cfg.presetCount >= MAX_PRESETS) return server.send(400, "text/plain", "up to 8 saved layouts: delete one first");
+      p = &cfg.presets[cfg.presetCount++];
+      p->id = cfg.nextPresetId++;
+    }
+    strlcpy(p->name, name.c_str(), sizeof p->name);
+    memcpy(p->layout, cfg.layout, sizeof p->layout);
+    out["id"] = p->id;
+  } else if (op == "delete") {
+    int i = 0;
+    while (i < cfg.presetCount && cfg.presets[i].id != id) i++;
+    if (i == cfg.presetCount) return server.send(404, "text/plain", "no such layout");
+    for (; i < cfg.presetCount - 1; i++) cfg.presets[i] = cfg.presets[i + 1];
+    cfg.presetCount--;
+    if (cfg.awayPreset == id) cfg.awayPreset = 0;
+  } else if (op == "apply") {
+    String msg;
+    int code = doTap("layout/" + String(id), msg, false);
+    out["message"] = msg;
+    if (code != 200) return server.send(code, "text/plain", msg);
+    return sendJson(out);
+  } else {
+    return server.send(400, "text/plain", "op must be save, delete or apply");
+  }
+  saveSettings();
+  out["ok"] = true;
+  sendJson(out);
+}
+
+// From the Rīts app after it reads a sticker: {"tag":"door"}. The phone page adds "from":"page".
+void handleTap() {
+  if (!sameOrigin()) return server.send(403, "text/plain", "wrong origin");
+  JsonDocument doc;
+  if (deserializeJson(doc, server.arg("plain"))) return server.send(400, "text/plain", "bad JSON");
+  String msg;
+  int code = doTap(doc["tag"] | "", msg, strcmp(doc["from"] | "", "page") != 0);
+  JsonDocument out;
+  out["ok"] = code == 200;
+  out["message"] = msg;
+  out["away"] = cfg.away;
+  String body;
+  serializeJson(out, body);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(code, "application/json", body);
+}
+
+// A sticker opened in a phone's browser: http://<board>/tap/door
+void handleTapPage() {
+  String msg;
+  int code = doTap(server.uri().substring(5), msg);
+  String esc = msg;
+  esc.replace("&", "&amp;");
+  esc.replace("<", "&lt;");
+  String html = F("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                  "<title>Rīts</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f1ea;color:#1d1b18;"
+                  "font:18px/1.5 system-ui,sans-serif;text-align:center;padding:24px;box-sizing:border-box}"
+                  "@media(prefers-color-scheme:dark){body{background:#161513;color:#efebe3}}b{display:block;font-size:44px}a{color:inherit}</style></head><body><div>");
+  html += code == 200 ? "<b>&#10003;</b>" : "<b>?</b>";
+  html += "<p>" + esc + "</p><p><a href='/'>Open the display page</a></p></div></body></html>";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(code, "text/html; charset=utf-8", html);
 }
 
 void handleRefresh() {
@@ -214,7 +301,12 @@ void startWebServer() {
   server.on("/api/settings", HTTP_POST, handleSettings);
   server.on("/api/refresh", HTTP_POST, handleRefresh);
   server.on("/api/budget", HTTP_POST, handleBudget);
+  server.on("/api/presets", HTTP_POST, handlePresets);
+  server.on("/api/tap", HTTP_POST, handleTap);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateChunk);
-  server.onNotFound([] { server.send(404, "text/plain", "not found"); });
+  server.onNotFound([] {
+    if (server.method() == HTTP_GET && server.uri().startsWith("/tap/")) return handleTapPage();
+    server.send(404, "text/plain", "not found");
+  });
   server.begin();
 }
