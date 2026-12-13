@@ -50,7 +50,7 @@ const MapStop MAP_STOPS[] = {
 };
 // ----------------------------------
 
-const char *FW_VERSION = "1.3";
+const char *FW_VERSION = "1.3.1";
 
 // Why the board went to sleep; kept through deep sleep.
 #ifndef HOST_PREVIEW
@@ -230,6 +230,12 @@ void drawBootScreen() {
 
 void setup() {
   Serial.begin(115200);
+  canvasPtr = new GFXcanvas1(800, 480);
+  if (!canvasPtr->getBuffer()) {  // can't draw anything without it
+    Serial.println("Not enough memory for the screen buffer");
+    delay(5000);
+    ESP.restart();
+  }
   hspi.begin(13, 12, 14, 15);  // this board wires the panel to non-default SPI pins
   display.epd2.selectSPI(hspi, SPISettings(4000000, MSBFIRST, SPI_MODE0));
   display.init(115200);

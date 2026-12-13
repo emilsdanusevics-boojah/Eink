@@ -6,7 +6,11 @@
 #define WHITE GxEPD_WHITE
 const int QW = 400, QH = 240;
 
-GFXcanvas1 canvas(800, 480);  // the whole screen in RAM; also served to the phone as /screen.bmp
+// The whole screen in RAM (48 KB); also served to the phone as /screen.bmp. Made at the start of
+// setup(), not here: before setup() runs, ESP32 core 2.0.x hasn't freed enough memory for it and
+// the board restarts in a loop ("assert failed: vApplicationGetTimerTaskMemory").
+GFXcanvas1 *canvasPtr = nullptr;
+#define canvas (*canvasPtr)
 U8G2_FOR_ADAFRUIT_GFX text;
 
 const char *WEEKDAYS[] = {"Svētdiena", "Pirmdiena", "Otrdiena", "Trešdiena", "Ceturtdiena", "Piektdiena", "Sestdiena"};
